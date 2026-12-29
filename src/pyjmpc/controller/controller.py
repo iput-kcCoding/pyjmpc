@@ -41,6 +41,11 @@ class ControlAction:
     iterations: int
     solve_time: float
 
+    @property
+    def success(self) -> bool:
+        """Whether the input is optimal. It respects the input limits in any case."""
+        return self.status in (ExitFlag.SOLVED, ExitFlag.UNCONSTRAINED)
+
 
 class ModelPredictiveController:
     """
