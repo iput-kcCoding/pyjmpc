@@ -1,0 +1,79 @@
+\chapter{Case studies}\label{ch:cases}
+\begin{objectives}
+\item see the effect of an estimator and of tuning in complete case studies;
+\item compare a linear and a nonlinear plant with the same controller.
+\end{objectives}
+
+The folder \code{Documentation Examples} contains five case studies. Three of them treat plants of the previous chapters with other settings. The servomechanism is new.
+
+\section{Four tanks with disturbances}\label{sec:tankcase}
+The linear tanks appear a third time, now with four measured levels and without an operating point in the model, so that model and plant agree. The script runs the simulation three times: undisturbed, with a load and noise, and with the same disturbances but without a Kalman filter.
+\begin{lstlisting}
+from pyjmpc.examples import documentation
+from pyjmpc.plotting import compare_results
+
+results = {
+    "with estimator": documentation.quadruple_tank(disturbed=True).solve(),
+    "without": documentation.quadruple_tank(disturbed=True, with_estimator=False).solve(),
+}
+compare_results(results)
+\end{lstlisting}
+\outputplot{ex_documentation_quadruple_tank_disturbed}{Four tanks with a load of $-1$\,V on pump 1 from 240\,s on, and noise.}{fig:tankcase}
+The load does not cause a steady error in either case. That is the merit of the incremental model, not of the filter. What the filter changes is the transient, and the price is noise on the pumps (\cref{tab:estimator}). The plots of the original suggest that a controller without a filter is simply worse. The numbers show a
+compromise. For this stable plant, a smaller gain than the default would be reasonable.
+
+\section{Servomechanism}\label{sec:servo}
+A motor with voltage $V$ turns a load through a gear with ratio $\rho_g=20$ and an elastic shaft. The states are the angles and speeds of load and motor:
+\begin{align}
+J_L\dot\omega_L&=-k_\theta\Bigl(\theta_L-\frac{\theta_M}{\rho_g}\Bigr)-\beta_L\omega_L,&
+J_M\dot\omega_M&=\frac{k_\theta}{\rho_g}\Bigl(\theta_L-\frac{\theta_M}{\rho_g}\Bigr)-\Bigl(\beta_M+\frac{k_T^2}{R}\Bigr)\omega_M+\frac{k_T}{R}V.
+\end{align}
+The example is known from the documentation of the MATLAB toolbox for MPC. The load angle is measured and controlled. The torque of the shaft, $k_\theta(\theta_L-\theta_M/\rho_g)$, must not exceed 78.5\,N\,m, but there is no sensor for it. In jMPC this is an unmeasured output:
+\begin{lstlisting}[style=bookmatlab]
+Model = SetUnmeasuredOut(Model,2);
+\end{lstlisting}
+\outputplot{ex_documentation_servo_untuned}{Servomechanism with the first weights.}{fig:servo1}
+\outputplot{ex_documentation_servo}{Servomechanism after tuning.}{fig:servo2}
+With an input weight of 0.1 and an output weight of 1 (\cref{fig:servo1}), the load overshoots by 73\,\% and has not settled after 25\,s. The case study then takes the weights 0.05 and 2. The overshoot falls to 29\,\%, and the angle settles in 9\,s (\cref{fig:servo2}).
+
+It may surprise that a \emph{smaller} input weight damps the oscillation. The reason is the short horizon of 10 samples, or 1\,s. The angle is an integrating output with a slow motor in front of it. A cautious controller accelerates slowly, sees no problem within one second, and cannot brake in time. This is the region of \cref{fig:tuning} in which a
+larger input weight destabilises. The systematic remedy is a longer horizon (\cref{ex:cs1}).
+
+The predicted torque reaches 54\,N\,m. The limit never becomes active, and the QP solver is never called. If it did become active, \cref{thm:drift} would be relevant: the prediction is right only because plant and model start at rest in the same state.
+
+\section{Helicopter: linear against nonlinear plant}\label{sec:helicase}
+In this version all three outputs have a setpoint, with the weights 10, 10 and 1, the sample time is 0.12\,s, and the motor voltages are limited to $\pm3$\,V. The script runs the same controller on the linear and on the nonlinear plant and plots both side by side.
+\outputplot{ex_documentation_helicopter_nonlinear}{Helicopter of the case study with nonlinear plant.}{fig:helicase}
+The pitch stays within its limit of 1\,rad in both cases, to within $10^{-5}$\,rad. The equation of the pitch angle is linear, so the prediction is exact. The elevation is different: with the linear plant it exceeds the setpoint of 0.30 by 0.04\,rad, and with the nonlinear plant by 0.15\,rad. The loss of lift by $\cos\varphi$ is absent from the
+model, so that it acts as an unmeasured disturbance.
+
+\section{Reactor and column}
+The two remaining case studies differ from \cref{sec:reactor,sec:column} in one setting each.
+
+\textbf{Reactor.} The jacket temperature may change by at most 20\,K per sample. One might expect no effect, because the unlimited controller never moves by more than 18.6\,K. The simulation shows another result: with the limit the largest move is only 6.1\,K, and the solver is called in 50 instead of 21 samples. The limit applies to every
+\emph{planned} move, and the unconstrained plan contains later moves of more than 20\,K. The limit on them changes the present move as well.
+\outputplot{ex_documentation_reactor}{Reactor with a limit on the change of the jacket temperature.}{fig:reactorcase}
+
+\textbf{Column.} All limits are hard here, whereas in \cref{sec:column} the limit of the feed tray is soft with a weight of 15. Neither limit is ever active, so the results are identical. The number of variables is 10 instead of 11.
+
+\section{What the case studies teach together}
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}P{32mm}LP{34mm}@{}}\toprule
+Observation & Cause & Theory\\\midrule
+No steady error with a load & Integrators of the incremental model & \cref{thm:offset}\\
+Noise on the pumps & Default gain trusts the sensors & \cref{tab:estimator}\\
+Smaller input weight, less oscillation & Short horizon & \cref{fig:tuning}\\
+Overshoot only with nonlinear plant & Missing $\cos\varphi$ in the model & \cref{eq:lin}\\
+Inactive limit changes the result & It is active in the plan & \cref{eq:constraints}\\\bottomrule
+\end{tabularx}\end{center}
+
+\begin{ringkas}
+\item The estimator determines the transient after a load, not the steady state.
+\item If a loop oscillates, first examine the horizon and then the weights.
+\item A limit can influence the control although the applied input never reaches it.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:cs1} Keep the first weights of the servo and increase $\Np$ to 30 and $\Nc$ to 5. Compare overshoot and largest pole with those of the tuned controller.
+\item\label{ex:cs2} Reduce the torque limit of the servo to 40\,N\,m. Is the limit respected in the plant? Compute the torque from the states of the plant.
+\item\label{ex:cs3} Start the plant of the servo with a load angle of 0.1\,rad and a motor angle of zero, and the model at zero. What happens to the predicted torque?
+\end{exercises}

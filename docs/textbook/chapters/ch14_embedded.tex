@@ -1,0 +1,71 @@
+\chapter{Embedded controller, demonstrations and animations}\label{ch:embedded}
+\begin{objectives}
+\item read and judge the settings of a controller that was used on real hardware;
+\item use the interactive demonstrations to develop an intuition for tuning;
+\item rebuild the Simulink demonstrations as block diagrams.
+\end{objectives}
+
+\section{The embedded examples}
+\code{Embedded_Examples.m} takes the first example of \cref{ch:intro} and generates C code in five variants: double precision, single precision, and three test benches that compare the generated controller with a reference in the same or in the higher precision.
+\code{PIL_Examples.m} runs the same controller on a board through a serial port.
+\begin{lstlisting}[style=bookmatlab]
+simresult = sim(MPC1,simopts,'Mex');         % recorded reference
+embed(MPC1,simresult,opts);                  % writes the C files
+simresult = sim(MPC1,simopts,'PIL');         % the board calculates
+\end{lstlisting}
+\Cref{ch:implementation} showed the counterpart of these steps in Python (\cref{lst:embed}). On Linux, the generated test bench of the original passes in double and in single precision when it is compiled with GCC.
+
+\section{Laboratory helicopter}\label{sec:labheli}
+The folder \code{Quanser 3DOF Helicopter} contains a controller that was used with a real laboratory helicopter. It differs from the textbook examples in several details that come from practice:
+\begin{lstlisting}
+prediction_horizon=80, control_horizon=[5, 5]      # Ts = 0.03 s
+output_weights=[12, 0, 5]                          # elevation, pitch, rotation
+soft_weights=[INF, 1000, INF]                      # pitch within 30 degrees
+estimator_gain=model.kalman_gain(np.diag([2, 2, 2, 1, 1, 0.1]), 0.1 * np.eye(3))
+options=ControllerOptions(single_precision=True, tolerance=1e-4)
+\end{lstlisting}
+\begin{itemize}
+\item \textbf{Few moves, long horizon.} Each motor has three free moves, at the samples 0, 5 and 10. With one slack variable the QP has 7 variables. The horizon of 80 samples covers 2.4\,s.
+\item \textbf{Every state is corrected.} The covariance has large values for the angles and small ones for their rates.
+\item \textbf{Hover voltage.} The operating point of 7.5\,V per motor enters as \code{u_op}. The deviation limits are thus not symmetric.
+\end{itemize}
+\outputplot{ex_embedded_laboratory_helicopter}{Laboratory helicopter in single precision with a nonlinear plant.}{fig:labheli}
+The simulation in \cref{fig:labheli} uses a nonlinear plant whose inertia about the elevation axis differs from that of the linear model, because the original script takes the two values from different sources. The pitch exceeds its soft limit of 0.524 by 0.016\,rad. The generated code needs 14.1\,KiB for constants and
+6.5\,KiB for variables.
+
+\section{Interactive demonstrations}
+\code{GUI_Demos.m} defines four systems for the graphical interface \code{jGUI}, in which the setpoint and the weights can be changed while the simulation runs. The port contains them as menu entries of \code{pyjmpc-gui}.
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}P{38mm}P{48mm}L@{}}\toprule
+Demonstration & System & Question to explore\\\midrule
+Minimise use of input 2 & Two inputs, one output, wrong model & How does the ratio of two input weights divide the work?\\
+Minimise interaction & Three inputs, two outputs & Which weight protects output 2 from steps of output 1?\\
+Mismatched dead time & Dead times of 4.1 and 5\,s, model with 4.2 and 5.4\,s & How sensitive is the loop to a wrong dead time?\\
+Jet transport aircraft & Four states, rudder and aileron & How fast can the bank angle follow without yaw?\\\bottomrule
+\end{tabularx}\end{center}
+\textbf{Unequal numbers of inputs and outputs.} In the first demonstration, infinitely many constant inputs give the same output. The cost contains only \emph{changes} of the inputs. After the transient, nothing pulls input 2 back to zero. The weight therefore minimises the use of input 2 during the
+transient, not at rest. A steady-state target for the inputs would need a term $\norm{W_t(u-u_t)}^2$ in the cost, which jMPC does not have. A workaround is an additional output that equals the input: an output needs no feedthrough if the actuator is modelled as a state, and it can then have a setpoint and a weight.
+
+\begin{caution}[Transfer functions with feedthrough]
+Several channels of the first three demonstrations have numerators and denominators of equal degree, such as $(s-1)/(s+1)$. Such a model has a direct feedthrough. From reading the code, the class \code{jSS} should reject it; this was not run, because Octave has no \code{jGUI}. The port keeps these systems by turning the previous
+input into a state. In the first demonstration it also uses a longer horizon of 30 samples: the channel $(s-1)/(s+1)$ first moves in the wrong direction, and a horizon of 10 samples sees too little of the recovery.
+\end{caution}
+
+\section{Simulink models and animations}
+The folder \code{Simulink} contains a block library, models for linear and nonlinear plants, and three demonstrations with moving 3D pictures: pendulum, helicopter and reactor. In the port, a block diagram is a Python object, and the closed loop of any simulation can be converted into one:
+\snippet{ch14_blocks.py}{blocks}{Closed loop as a block diagram, with a sticking valve}{lst:blocks}
+The diagram gives the same trajectories as the class \code{Simulation} to $10^{-12}$ as long as no block is changed. Its purpose is the other case. A valve that moves in steps, a sensor that fails or a second controller is one more block.
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.36\linewidth]{animation_pendulum}\hfill\includegraphics[width=0.3\linewidth]{animation_helicopter}\hfill\includegraphics[width=0.27\linewidth]{animation_reactor}
+\caption{Single frames of the animations of pendulum, helicopter and reactor. \code{animate("pendulum", "pendulum.gif")} writes a film.}\label{fig:animations}\end{figure}
+
+\begin{ringkas}
+\item The laboratory controller combines a long horizon with three moves per motor and fits into 21\,KiB.
+\item Weights on input changes do not determine the steady state if there are more inputs than outputs.
+\item Block diagrams are the place for effects that the controller does not know.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:em1} Run the laboratory helicopter in double precision with a tolerance of $10^{-8}$ and compare the largest difference of the voltages with \cref{tab:precision}.
+\item\label{ex:em2} For the first interactive demonstration, choose input weights 0.1 and 10. Which input is responsible for the final value? Repeat this for the weights 0.1 and 0.2, once with a step from 0 to 1 and once with a detour over the setpoint 3.
+\item\label{ex:em3} In \cref{lst:blocks}, increase the step of the valve from 0.01 to 0.5 with a constant setpoint of 0.66. Does the output come to rest? Explain the result with \cref{thm:offset}.
+\end{exercises}

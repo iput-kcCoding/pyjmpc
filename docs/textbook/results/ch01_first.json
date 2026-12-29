@@ -1,0 +1,30 @@
+{
+ "H": [
+  [
+   1.0,
+   0.11577017013278267,
+   0.021996035162846428
+  ],
+  [
+   0.11577017013278267,
+   0.445077608901849,
+   0.00576592055238192
+  ],
+  [
+   0.021996035162846428,
+   0.00576592055238192,
+   0.4191998483288909
+  ]
+ ],
+ "scale": 1.6712610225688402,
+ "A_rows": 14,
+ "largest_move": 0.19999999999870255,
+ "Samples": 200,
+ "Samples with active constraints": 15,
+ "QP iterations in total": 67,
+ "QP iterations per sample, maximum": 6,
+ "QP failures": 0,
+ "Mean solve time [us]": 74.20812499958629,
+ "99th percentile solve time [us]": 527.9061300097959,
+ "Maximum solve time [us]": 782.9569999557862
+}

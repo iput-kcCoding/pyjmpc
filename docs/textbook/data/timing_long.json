@@ -1,0 +1,86 @@
+{
+ "Processor": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+ "Python": "3.13.18",
+ "Results": {
+  "30/Linear, blocks, Python": {
+   "Mean time [us]": 558.9423499960352,
+   "99 % time [us]": 1140.8216199379226,
+   "Largest time [us]": 1733.048999994935,
+   "Iterations, mean": 5.4125,
+   "Iterations, largest": 25,
+   "Time to 80 % SOC [min]": 31.973689007209245
+  },
+  "30/Linear, blocks, C": {
+   "Mean time [us]": 118.43827707499106,
+   "99 % time [us]": 54.94699002156263,
+   "Largest time [us]": 43020.99200003795,
+   "Iterations, mean": 5.4125,
+   "Iterations, largest": 25,
+   "Time to 80 % SOC [min]": 31.97368900716664
+  },
+  "30/Linear, all moves, C": {
+   "Mean time [us]": 157.8304166542921,
+   "99 % time [us]": 351.77455999018997,
+   "Largest time [us]": 726.1269997798081,
+   "Iterations, mean": 5.522916666666666,
+   "Iterations, largest": 15,
+   "Time to 80 % SOC [min]": 31.97320147470159
+  },
+  "30/acados PARTIAL_CONDENSING_HPIPM": {
+   "Mean time [us]": 971.00625,
+   "99 % time [us]": 1202.9899999999996,
+   "Largest time [us]": 1742.0,
+   "Iterations, mean": 10.0875,
+   "Iterations, largest": 15,
+   "Time to 80 % SOC [min]": 31.92906256833895
+  },
+  "30/acados FULL_CONDENSING_HPIPM": {
+   "Mean time [us]": 1039.7979166666667,
+   "99 % time [us]": 1241.05,
+   "Largest time [us]": 1316.0,
+   "Iterations, mean": 11.514583333333333,
+   "Iterations, largest": 20,
+   "Time to 80 % SOC [min]": 31.929066123808713
+  },
+  "60/Linear, blocks, Python": {
+   "Mean time [us]": 446.208700006423,
+   "99 % time [us]": 937.0660899958236,
+   "Largest time [us]": 999.5010000238835,
+   "Iterations, mean": 6.227083333333334,
+   "Iterations, largest": 18,
+   "Time to 80 % SOC [min]": 32.10281389519236
+  },
+  "60/Linear, blocks, C": {
+   "Mean time [us]": 46.842254178613985,
+   "99 % time [us]": 94.251509804053,
+   "Largest time [us]": 110.82499986514449,
+   "Iterations, mean": 6.227083333333334,
+   "Iterations, largest": 18,
+   "Time to 80 % SOC [min]": 32.10281389520598
+  },
+  "60/Linear, all moves, C": {
+   "Mean time [us]": 1079.3902770766788,
+   "99 % time [us]": 2817.230280065814,
+   "Largest time [us]": 3478.094999991299,
+   "Iterations, mean": 7.008333333333334,
+   "Iterations, largest": 23,
+   "Time to 80 % SOC [min]": 32.10264065599932
+  },
+  "60/acados PARTIAL_CONDENSING_HPIPM": {
+   "Mean time [us]": 1596.3333333333333,
+   "99 % time [us]": 2118.47,
+   "Largest time [us]": 2270.0,
+   "Iterations, mean": 10.4,
+   "Iterations, largest": 14,
+   "Time to 80 % SOC [min]": 32.01537770654434
+  },
+  "60/acados FULL_CONDENSING_HPIPM": {
+   "Mean time [us]": 1892.9104166666666,
+   "99 % time [us]": 2262.84,
+   "Largest time [us]": 2354.0,
+   "Iterations, mean": 12.20625,
+   "Iterations, largest": 20,
+   "Time to 80 % SOC [min]": 32.0153790548493
+  }
+ }
+}

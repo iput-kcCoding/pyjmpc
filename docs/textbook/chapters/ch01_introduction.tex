@@ -1,0 +1,117 @@
+\chapter{What jMPC does}\label{ch:intro}
+\begin{objectives}
+\item describe the parts of a model predictive controller;
+\item build and simulate a first controller;
+\item find the part of the toolbox that is responsible for each step.
+\end{objectives}
+
+\section{Control by repeated planning}
+A driver who approaches a bend does not wait until the car leaves the lane. The driver looks ahead,
+compares possible actions, and brakes in time, because the grip of the tyres is limited. A little later
+the driver looks again and corrects the plan. Model predictive control (MPC) turns this behaviour into an
+algorithm. At every sample it
+\begin{enumerate}
+\item estimates the present state of the plant from the measurements,
+\item predicts the outputs over the next $\Np$ samples as a function of the future inputs,
+\item computes the inputs that minimise a cost without violating the limits, and
+\item applies the first of these inputs, waits for one sample, and starts again.
+\end{enumerate}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=9mm,y=9mm,font=\small]
+\draw[-{Stealth},mute] (-4.4,0)--(8.6,0) node[below left,ink]{time};
+\draw[mute] (0,-1.9)--(0,3.5) node[above,ink]{now, sample $k$};
+\draw[mute,dashed] (-4,2.6)--(8,2.6) node[right,ink]{setpoint};
+\draw[cB,densely dotted,thick] (-4,3.1)--(8,3.1) node[right,ink]{limit};
+\draw[cA,very thick] plot[smooth] coordinates {(-4,.3)(-3,.4)(-2,.7)(-1,1.1)(0,1.5)};
+\draw[cA,very thick,dashed] plot[smooth] coordinates {(0,1.5)(1,2.05)(2,2.45)(3,2.68)(4,2.7)(5,2.64)(6,2.6)(7,2.6)};
+\node[cA,anchor=east] at (-2.6,1.05){past output};
+\node[cA,anchor=west] at (1.1,1.55){predicted output};
+\begin{scope}[yshift=-14mm]
+\draw[cC,very thick] (-4,0)--(-3,0)--(-3,.25)--(-2,.25)--(-2,.35)--(-1,.35)--(-1,.5)--(0,.5);
+\draw[cC,very thick,dashed] (0,.5)--(0,1.1)--(1,1.1)--(1,.9)--(2,.9)--(2,.65)--(4,.65)--(4,.55)--(7,.55);
+\node[cC,anchor=east] at (-4.1,.1){input};
+\end{scope}
+\draw[{Stealth}-{Stealth},mute] (0,-1.75)--(7,-1.75) node[midway,below,ink]{prediction horizon $\Np$};
+\draw[{Stealth}-{Stealth},mute] (0,3.45)--(4,3.45) node[midway,above,ink]{moves};
+\end{tikzpicture}
+\caption{The plan at one sample. Only the first input of the dashed sequence is applied.}\label{fig:receding}
+\end{figure}
+The plan is recomputed because the model is never exact and because new disturbances arrive.
+\Cref{fig:receding} shows one plan. Since the end of the window moves forward with time, the scheme is
+called \emph{receding horizon} control.
+
+What distinguishes MPC from other controllers is step three. Actuators have limits, and an economic
+operating point often lies on a limit. MPC treats several inputs, several outputs and all their limits
+in one problem. This is the main reason for its success in industry \cite{qin2003}. For a linear
+model and a quadratic cost the problem is a \emph{quadratic programme} (QP), which can be solved
+reliably. This is the class that jMPC treats.
+
+\section{The first controller}
+The first example of jMPC is a lightly damped second-order system,
+\begin{equation}
+G(s)=\frac{2}{0.7s^2+0.2s+1},\label{eq:siso}
+\end{equation}
+sampled every 0.1\,s. The input may change by at most 0.2 per sample and the output must stay below 2.
+\snippet{ch01_first.py}{first}{The first controller}{lst:first}
+In MATLAB the same controller reads
+\begin{lstlisting}[style=bookmatlab]
+Ts = 0.1;  Plant = c2d(jSS(tf(2,[0.7 0.2 1])),Ts);  Model = Plant;
+Np = 8;  Nc = [4 2 2];  uwt = 0.5;  ywt = 0.5;
+con.u = [-Inf Inf 0.2];  con.y = [-Inf 2];
+MPC1 = jMPC(Model,Np,Nc,uwt,ywt,con,dlqe(Model));
+simopts = jSIM(MPC1,Plant,200,setp);
+simresult = sim(MPC1,simopts,'Matlab');  plot(MPC1,simresult);
+\end{lstlisting}
+\outputplot{first}{The first controller. The change of the input is limited to 0.2 per sample.}{fig:first}
+\Cref{fig:first} shows the result. The slope of the input is limited after each change of the setpoint.
+Of the 200 samples, 15 need the QP solver. In the other samples no limit is active, and a matrix-vector product suffices.
+
+Each argument of the controller corresponds to a chapter of this book:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}P{33mm}LP{33mm}@{}}\toprule
+Argument & Meaning & Theory\\\midrule
+\code{model} & Discrete state-space model & \cref{ch:models}\\
+\code{prediction_horizon} & Number $\Np$ of predicted samples & \cref{ch:prediction,ch:loop}\\
+\code{control_horizon} & Number or lengths of the input moves & \cref{sec:blocking}\\
+\code{input_weights} & Price of a change of the input & \cref{ch:optimisation}\\
+\code{output_weights} & Price of a deviation from the setpoint & \cref{ch:optimisation}\\
+\code{constraints} & Hard and soft limits & \cref{sec:constraints,sec:soft}\\
+\code{estimator_gain} & Correction of the state by the measurement & \cref{ch:estimation}\\
+\code{options} & Solver, scaling, look-ahead, precision & \cref{ch:ip,ch:numerics}\\\bottomrule
+\end{tabularx}\end{center}
+
+\section{Map of the toolbox}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small,>={Stealth},
+ b/.style={draw=cA,fill=cA!7,rounded corners=2pt,minimum height=10mm,text width=31mm,align=center},
+ g/.style={b,draw=cC,fill=cC!8},o/.style={b,draw=cB,fill=cB!8}]
+\node[o] (m) {model\\\code{jSS}, \code{jNL}};
+\node[b,right=11mm of m] (c) {controller\\\code{jMPC}};
+\node[b,right=11mm of c] (s) {simulation\\\code{jSIM}};
+\node[g,below=11mm of c] (q) {QP solvers\\\code{quad_mehrotra} \ldots};
+\node[g,below=11mm of s] (e) {C engine\\MEX, S-function, \code{embed}};
+\node[o,below=11mm of m] (u) {interfaces\\\code{jGUI}, Simulink};
+\draw[->,mute] (m)--(c); \draw[->,mute] (c)--(s); \draw[<->,mute] (c)--(q);
+\draw[<->,mute] (s)--(e); \draw[->,mute] (u)--(c); \draw[<->,mute] (q)--(e);
+\end{tikzpicture}
+\caption{Parts of jMPC. The QP solvers exist in MATLAB and in C.}\label{fig:map}
+\end{figure}
+\Cref{fig:map} shows the parts of the toolbox. The class \code{jMPC} does its work in two stages. The constructor computes, once, all matrices that do not
+depend on the measurements. The simulation or the real-time code then repeats a short sequence of
+matrix-vector products and one QP. This division is the reason why the controller fits on a microcontroller
+\cite{currie2010,currie2014}.
+
+The original toolbox runs its C code only on Windows. A version for Linux and the Python port accompany this
+book. \Cref{app:map} lists the correspondence of names and files, and \cref{ch:implementation} describes the C code.
+
+\begin{ringkas}
+\item MPC plans over a finite horizon, applies the first input and plans again.
+\item With a linear model, a quadratic cost and linear limits, each plan is the solution of a QP.
+\item Matrices that do not depend on the measurements are computed once, before the controller starts.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:intro1} Run \cref{lst:first} without the limit on the change of the input. How large is the largest change, and which feature of the model allows it?
+\item\label{ex:intro2} An open-loop plan and a receding horizon plan use the same model and the same cost. When do they give the same input sequence?
+\item\label{ex:intro3} The controller of \cref{lst:first} limits the output to 2, but the output never exceeds 1.1. Remove the limit. Does the result change? Does the number of constraints matter for the computing time?
+\end{exercises}

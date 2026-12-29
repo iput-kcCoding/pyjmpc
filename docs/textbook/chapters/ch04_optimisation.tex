@@ -1,0 +1,148 @@
+\chapter{The optimisation problem}\label{ch:optimisation}
+\begin{objectives}
+\item write the cost and the limits as a quadratic programme;
+\item explain the link to the linear quadratic regulator;
+\item use soft limits, look-ahead and measured disturbances.
+\end{objectives}
+
+\section{Cost}\label{sec:cost}
+jMPC minimises
+\begin{equation}
+J=\sum_{i=1}^{\Np}\norm{W_y\bigl(r(k+i)-y(k+i)\bigr)}^2+\sum_{j=1}^{\Nc}\norm{W_u\du(k+s_j)}^2,\label{eq:cost}
+\end{equation}
+with diagonal weights $W_y$ and $W_u$, the arguments \code{ywt} and \code{uwt}. The weights are squared in the cost. An output
+weight of 10 instead of 5 makes an error four times as expensive. Only outputs with a positive weight enter; let $F$, $\Phi$ and
+$\Phi_d$ contain only their rows in this section, and let $Q$ and $R_u$ be the block-diagonal matrices of the squared weights. With \cref{eq:prediction},
+\begin{equation}
+J=\Delta U\T\underbrace{(\Phi\T Q\Phi+R_u)}_{\mathcal H}\Delta U-2\Delta U\T\underbrace{\Phi\T Q\,(R-F\xi-\Phi_d\Delta d)}_{\text{predicted error without moves}}+\text{const}.\label{eq:hessian}
+\end{equation}
+Dividing by two, the problem without limits is $\min\half\Delta U\T\mathcal H\Delta U+f\T\Delta U$ with $f=-\Phi\T Q(R-F\xi-\Phi_d\Delta d)$.
+
+\begin{proposition}[Unique plan]\label{prop:unique}
+$\mathcal H$ is positive definite if all input weights are positive, or if $Q^{1/2}\Phi$ has full column rank. Then
+\begin{equation}
+\Delta U^*=\mathcal H^{-1}\Phi\T Q\,(R-F\xi-\Phi_d\Delta d)
+\end{equation}
+is the only minimiser, and the controller without active limits is the linear law
+$\du=-K\xi+K_rR-K_d\Delta d$, whose gains are the first $m$ rows of constant matrices.
+\end{proposition}
+\begin{proof}
+For $v\ne0$, $v\T\mathcal Hv=\norm{Q^{1/2}\Phi v}^2+\norm{R_u^{1/2}v}^2$, which is positive under either condition. A strictly
+convex quadratic function has one stationary point, $\mathcal H\Delta U+f=0$.
+\end{proof}
+jMPC checks this with a Cholesky factorisation and refuses a singular problem. An input that no controlled output sees needs a positive input weight.
+
+\section{Relation to the linear quadratic regulator}\label{sec:lqr}
+For $\Nc=\Np=N$ and constant $r$, shift the output coordinate to $y-r$. The unconstrained problem is then a finite-horizon regulator
+for \cref{eq:augmented} with stage cost $y\T Qy+\du\T R\du$. Here $Q$ and $R$ denote the squared weights of one sample.
+\begin{theorem}[Riccati recursion]\label{thm:riccati}
+Let $P_0=\Ce\T Q\Ce$ and
+\begin{equation}
+P_{j+1}=\Ce\T Q\Ce+\Ae\T P_j\Ae-\Ae\T P_j\Be(R+\Be\T P_j\Be)^{-1}\Be\T P_j\Ae.\label{eq:riccati}
+\end{equation}
+The first move of the unconstrained plan is $\du=-K_N\xi$ with $K_N=(R+\Be\T P_{N-1}\Be)^{-1}\Be\T P_{N-1}\Ae$. If $R>0$,
+$(\Ae,\Be)$ is stabilisable and $(\Ce,\Ae)$ is detectable with $Q>0$, then $K_N$ converges for $N\to\infty$ to the gain $K_\infty$ of the infinite-horizon regulator.
+\end{theorem}
+\begin{proof}
+Dynamic programming: suppose the cost of the last $j$ steps, starting with the output cost of the state $\xi$, is $\xi\T P_j\xi$. For $j=0$ it is
+$y\T Qy=\xi\T P_0\xi$. One step earlier, the cost is $y\T Qy+\min_{\du}\{\du\T R\du+(\Ae\xi+\Be\du)\T P_j(\Ae\xi+\Be\du)\}$. The minimiser is
+$\du=-(R+\Be\T P_j\Be)^{-1}\Be\T P_j\Ae\xi$, and inserting it yields \cref{eq:riccati}. The horizon of length $N$ applies the
+minimiser with $P_{N-1}$ first. Convergence of the recursion under the stated conditions is a standard result; the
+sequence $P_j$ is bounded by the cost of any stabilising gain, and its limit is the unique stabilising solution of the algebraic equation, see for example \cite{mayne2000} for its role in MPC.
+\end{proof}
+Two consequences matter in practice. First, a long horizon makes the unconstrained MPC equal to a controller with well-known robustness properties. Second, a
+short horizon does not, and nothing guarantees that $K_N$ stabilises the plant for small $N$. \Cref{tab:lqr} shows this for the plant \cref{eq:siso}, which
+is stable itself.
+\snippet{ch03_prediction.py}{lqr}{Gain of the infinite horizon for comparison}{lst:lqr}
+\begin{table}[htbp]\centering\small\caption{Unconstrained controller for $G(s)$ of \cref{eq:siso}, $T_s=0.1$\,s, both weights 1, $\Nc=\Np=N$.}\label{tab:lqr}
+\begin{tabular}{@{}lrrrrrrrr@{}}\toprule
+$N$ & 3 & 4 & 5 & 6 & 8 & 10 & 20 & 40\\\midrule
+$\norm{K_N-K_\infty}/\norm{K_\infty}$ & 0.90 & 0.74 & 0.51 & 0.28 & 0.079 & 0.10 & 0.0083 & $1.3\times10^{-5}$\\
+Largest pole magnitude & 1.046 & 1.042 & 1.013 & 0.965 & 0.899 & 0.899 & 0.899 & 0.899\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{keyidea}[A short horizon can destabilise a stable plant]
+With five samples or fewer, the controller sees only the first 0.5\,s of an oscillation of 5.3\,s. It pushes as
+if the output would rise forever. The closed loop is unstable, although every single plan is optimal.
+\end{keyidea}
+From $N=8$ on the largest pole stays at 0.899. This pole belongs to the estimator (\cref{ch:estimation}); the poles of the regulator are at most 0.865.
+
+\section{Constraints}\label{sec:constraints}
+Four kinds of limits are linear in $\Delta U$. With $\mathcal T$ the block lower triangular matrix of identities, $U=\mathbf 1\otimes u(k-1)+\mathcal T\Delta U$.
+\begin{equation}
+\underbrace{\begin{bmatrix}I\\-I\\-\mathcal T\\\mathcal T\\-\Phi\\\Phi\end{bmatrix}}_{M}\Delta U\le
+\underbrace{\begin{bmatrix}\Delta u_{\max}\\\Delta u_{\max}\\-u_{\min}+u(k-1)\\u_{\max}-u(k-1)\\-y_{\min}+F\xi+\Phi_d\Delta d\\y_{\max}-F\xi-\Phi_d\Delta d\end{bmatrix}}_{b},\label{eq:constraints}
+\end{equation}
+where each row stands for all moves or all predicted samples, and $\Phi$ now contains all outputs, also those without weight.
+$M$ is constant. Only $b$ and $f$ change from sample to sample, and both are affine functions of $\xi$, $u(k-1)$, $r$ and $\Delta d$. This
+fact has two uses. The software precomputes the matrices of these functions. And the solution is a piecewise affine function of the parameters \cite{bemporad2002}, so that MPC is a
+nonlinear controller that consists of linear pieces.
+
+The number of rows is $4m\Nc+2p\Np$ if all limits are finite. Infinite limits are removed.
+
+\begin{proposition}[Feasibility]\label{prop:feasible}
+If only inputs and input changes are limited and $u_{\min}\le u(k-1)\le u_{\max}$, the problem is always feasible. With hard output
+limits it can become infeasible.
+\end{proposition}
+\begin{proof}
+$\Delta U=0$ satisfies the first four rows. For the second statement it suffices that a disturbance moves the output beyond its limit: the row for $y(k+1)$ then
+demands a move that exceeds $\Delta u_{\max}$.
+\end{proof}
+
+\section{Soft constraints}\label{sec:soft}
+A controller must return an input at every sample, also after a disturbance that no input can compensate. Output limits should
+therefore be soft: a slack variable $\varepsilon_q\ge0$ widens the limits of output $q$, and the cost contains a penalty,
+\begin{equation}
+\min_{\Delta U,\varepsilon}\ \half\Delta U\T H\Delta U+f\T\Delta U+\half\varepsilon\T W_s\varepsilon,\qquad
+-\varepsilon_q+y_{q,\min}\le y_q(k+i)\le y_{q,\max}+\varepsilon_q.\label{eq:soft}
+\end{equation}
+jMPC uses one slack variable for each soft output over the whole horizon. It measures the largest violation in the plan. This keeps the problem small. The sign
+condition $\varepsilon\ge0$ is not needed: a negative value would tighten the limits and cost the same as a positive one, so it is never optimal.
+
+\begin{theorem}[Size of the violation]\label{thm:soft}
+Consider one slack variable with weight $w$. Let $V(\varepsilon)$ be the minimum of the cost without penalty when the limits are widened by $\varepsilon$, and let the problem with $\varepsilon=0$ be strictly feasible. The optimal slack satisfies
+\begin{equation}
+0\le\varepsilon^*\le\frac{\Lambda}{w},
+\end{equation}
+where $\Lambda=\sum_i\lambda_i$ is the largest sum of the multipliers of these limits in the hard problem.
+\end{theorem}
+\begin{proof}
+$V$ is convex and does not increase, because wider limits enlarge the feasible set. By sensitivity analysis $-V'(0^+)\le\Lambda$ (\cref{sec:duality}). At the
+optimum of $V(\varepsilon)+\half w\varepsilon^2$ with $\varepsilon^*>0$, some subgradient $g\in\partial V(\varepsilon^*)$ satisfies $w\varepsilon^*=-g$. Convexity gives $-g\le-V'(0^+)\le\Lambda$.
+\end{proof}
+A quadratic penalty thus always permits a small violation when the limit matters, and ten times the weight gives a tenth of it. \Cref{fig:soft} confirms the slope $-1$ over five decades.
+If a violation must be exactly zero whenever possible, a linear penalty $\rho\varepsilon$ with $\rho>\Lambda$ achieves this, as the same proof shows; jMPC does not offer it. Scokaert and Rawlings
+\cite{scokaert1999} discuss the choice in detail.
+\plot{soft}{0.95}{Left: largest violation against the weight of the slack variable. Right: the output for three weights. The system is
+that of \cref{sec:rossiter}, with the limit lowered to 1.3 while the setpoint rises to 1.5.}{fig:soft}
+
+\begin{caution}[The scale of the slack weight]
+jMPC first scales the Hessian so that its largest element is 1 (\cref{ch:numerics}) and then adds the slack weight. The effective weight, in units of the original cost,
+is $w/s_H$ with $s_H=1/\max\abs{\mathcal H}$. A change of the horizon or of the output weights therefore changes the meaning of the same number. In the example, $w=1$ is already almost hard.
+\end{caution}
+
+\section{Future setpoints and measured disturbances}
+\textbf{Look-ahead.} If the setpoint is known in advance, for instance for a trajectory or a batch, the vector $R$ in \cref{eq:hessian} contains the
+true future values. The controller then acts before the setpoint changes. Otherwise $R=\mathbf 1\otimes r(k)$. In \cref{fig:lookahead} the RMS error of the
+helicopter falls from 0.60 to 0.25\,rad.
+\plot{look_ahead}{0.95}{A step of the elevation of the helicopter (\cref{sec:heli}) with and without knowledge of the future setpoint.}{fig:lookahead}
+
+\textbf{Measured disturbances.} The term $\Phi_d\Delta d$ in \cref{eq:hessian} is a feedforward. The controller compensates a disturbance while its effect is still on the way to
+the output. The prediction assumes that the disturbance remains at its present value. \Cref{sec:column} measures the benefit.
+
+\textbf{Uncontrolled outputs.} An output with weight zero has no influence on $\mathcal H$ and $f$, but its rows remain in $M$. This is the way to
+express ``keep the pitch angle within 60 degrees, otherwise I do not care''.
+
+\begin{ringkas}
+\item The plan is the solution of a strictly convex QP with constant matrices $H$ and $M$ and with vectors $f$ and $b$ that are affine in the measurements.
+\item Without active limits the controller is linear. For long horizons it is the linear quadratic regulator.
+\item Hard output limits can make the problem infeasible. The violation of a soft limit is inversely proportional to its weight.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:opt1} Two outputs have the weights 1 and 3, and the errors are 6 and 2 units. Which one contributes more to the cost?
+\item\label{ex:opt2} Count the variables and constraints of the linear helicopter (\cref{sec:heli}): $\Np=15$, $\Nc=10$, two inputs without limits, three outputs with limits, one of them soft.
+\item\label{ex:opt3} Derive \cref{eq:constraints} for the lower limit of the input, including the sign of $u(k-1)$.
+\item\label{ex:opt4} Show that a soft limit with weight $w$ and the hard limit give the same solution if the hard limit is not active in the solution of the hard problem.
+\item\label{ex:opt5} Extend \cref{eq:soft} by a linear penalty $\rho\varepsilon$. Which changes in $H$, $f$ and $M$ are needed? Is $\varepsilon\ge0$ still superfluous?
+\end{exercises}

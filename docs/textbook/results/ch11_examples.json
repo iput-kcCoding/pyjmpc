@@ -1,0 +1,192 @@
+{
+ "linear/oscillatory-siso": {
+  "Samples": 200,
+  "Samples with active constraints": 15,
+  "QP iterations in total": 67,
+  "QP iterations per sample, maximum": 6,
+  "QP failures": 0,
+  "Mean solve time [us]": 286.55773999844314,
+  "99th percentile solve time [us]": 905.0260197680519,
+  "Maximum solve time [us]": 24772.17599971482
+ },
+ "linear/rossiter-mimo": {
+  "Samples": 100,
+  "Samples with active constraints": 3,
+  "QP iterations in total": 21,
+  "QP iterations per sample, maximum": 11,
+  "QP failures": 0,
+  "Mean solve time [us]": 136.38533000175812,
+  "99th percentile solve time [us]": 1027.037119620255,
+  "Maximum solve time [us]": 8240.485999976954
+ },
+ "linear/cessna": {
+  "Samples": 40,
+  "Samples with active constraints": 25,
+  "QP iterations in total": 176,
+  "QP iterations per sample, maximum": 10,
+  "QP failures": 0,
+  "Mean solve time [us]": 1583.74864996631,
+  "99th percentile solve time [us]": 12900.138659983895,
+  "Maximum solve time [us]": 12944.093999976758
+ },
+ "linear/helicopter": {
+  "Samples": 250,
+  "Samples with active constraints": 80,
+  "QP iterations in total": 495,
+  "QP iterations per sample, maximum": 8,
+  "QP failures": 0,
+  "Mean solve time [us]": 919.6855760001199,
+  "99th percentile solve time [us]": 15321.51071005498,
+  "Maximum solve time [us]": 16882.60800028729
+ },
+ "linear/wood-berry": {
+  "Samples": 30,
+  "Samples with active constraints": 12,
+  "QP iterations in total": 108,
+  "QP iterations per sample, maximum": 25,
+  "QP failures": 1,
+  "Mean solve time [us]": 1267.2804666635784,
+  "99th percentile solve time [us]": 15559.57241012948,
+  "Maximum solve time [us]": 16642.772000068362
+ },
+ "linear/quadruple-tank": {
+  "Samples": 250,
+  "Samples with active constraints": 250,
+  "QP iterations in total": 588,
+  "QP iterations per sample, maximum": 9,
+  "QP failures": 0,
+  "Mean solve time [us]": 552.3096039778466,
+  "99th percentile solve time [us]": 4562.518589909814,
+  "Maximum solve time [us]": 6667.808000202058
+ },
+ "linear/quadcopter": {
+  "Samples": 650,
+  "Samples with active constraints": 0,
+  "QP iterations in total": 0,
+  "QP iterations per sample, maximum": 0,
+  "QP failures": 0,
+  "Mean solve time [us]": 38.14996155037639,
+  "99th percentile solve time [us]": 67.96147004024533,
+  "Maximum solve time [us]": 108.67099990718998
+ },
+ "nonlinear/helicopter": {
+  "Samples": 250,
+  "Samples with active constraints": 102,
+  "QP iterations in total": 548,
+  "QP iterations per sample, maximum": 8,
+  "QP failures": 0,
+  "Mean solve time [us]": 627.5089760219998,
+  "99th percentile solve time [us]": 10565.8909400108,
+  "Maximum solve time [us]": 12902.366999696824
+ },
+ "nonlinear/quadruple-tank": {
+  "Samples": 250,
+  "Samples with active constraints": 52,
+  "QP iterations in total": 220,
+  "QP iterations per sample, maximum": 9,
+  "QP failures": 0,
+  "Mean solve time [us]": 210.8036559930042,
+  "99th percentile solve time [us]": 1108.302379943778,
+  "Maximum solve time [us]": 8109.674000024825
+ },
+ "nonlinear/inverted-pendulum": {
+  "Samples": 400,
+  "Samples with active constraints": 158,
+  "QP iterations in total": 466,
+  "QP iterations per sample, maximum": 3,
+  "QP failures": 0,
+  "Mean solve time [us]": 310.8536250101679,
+  "99th percentile solve time [us]": 4390.093490128493,
+  "Maximum solve time [us]": 4472.891999739659
+ },
+ "nonlinear/reactor": {
+  "Samples": 350,
+  "Samples with active constraints": 21,
+  "QP iterations in total": 93,
+  "QP iterations per sample, maximum": 7,
+  "QP failures": 0,
+  "Mean solve time [us]": 185.87849999806036,
+  "99th percentile solve time [us]": 4449.169969961986,
+  "Maximum solve time [us]": 8121.066000057908
+ },
+ "nonlinear/distillation": {
+  "Samples": 200,
+  "Samples with active constraints": 0,
+  "QP iterations in total": 0,
+  "QP iterations per sample, maximum": 0,
+  "QP failures": 0,
+  "Mean solve time [us]": 117.57037503002721,
+  "99th percentile solve time [us]": 193.8922201770765,
+  "Maximum solve time [us]": 4103.444000065792
+ },
+ "documentation/quadruple-tank-disturbed": {
+  "Samples": 250,
+  "Samples with active constraints": 51,
+  "QP iterations in total": 253,
+  "QP iterations per sample, maximum": 8,
+  "QP failures": 0,
+  "Mean solve time [us]": 225.63303998867923,
+  "99th percentile solve time [us]": 4412.495470041903,
+  "Maximum solve time [us]": 4461.583999727736
+ },
+ "documentation/servo": {
+  "Samples": 300,
+  "Samples with active constraints": 0,
+  "QP iterations in total": 0,
+  "QP iterations per sample, maximum": 0,
+  "QP failures": 0,
+  "Mean solve time [us]": 98.60078666103315,
+  "99th percentile solve time [us]": 4090.7016499295423,
+  "Maximum solve time [us]": 4115.561000162415
+ },
+ "documentation/servo-untuned": {
+  "Samples": 300,
+  "Samples with active constraints": 0,
+  "QP iterations in total": 0,
+  "QP iterations per sample, maximum": 0,
+  "QP failures": 0,
+  "Mean solve time [us]": 75.57875333683721,
+  "99th percentile solve time [us]": 127.83570010466096,
+  "Maximum solve time [us]": 4086.7630000320787
+ },
+ "documentation/helicopter-nonlinear": {
+  "Samples": 300,
+  "Samples with active constraints": 106,
+  "QP iterations in total": 789,
+  "QP iterations per sample, maximum": 10,
+  "QP failures": 0,
+  "Mean solve time [us]": 524.9456133333297,
+  "99th percentile solve time [us]": 8970.290780157484,
+  "Maximum solve time [us]": 9055.071000148018
+ },
+ "documentation/reactor": {
+  "Samples": 350,
+  "Samples with active constraints": 50,
+  "QP iterations in total": 195,
+  "QP iterations per sample, maximum": 6,
+  "QP failures": 0,
+  "Mean solve time [us]": 175.54472571386472,
+  "99th percentile solve time [us]": 1075.362360247708,
+  "Maximum solve time [us]": 4785.297999660543
+ },
+ "documentation/distillation": {
+  "Samples": 200,
+  "Samples with active constraints": 0,
+  "QP iterations in total": 0,
+  "QP iterations per sample, maximum": 0,
+  "QP failures": 0,
+  "Mean solve time [us]": 138.59428998785006,
+  "99th percentile solve time [us]": 174.24759997538786,
+  "Maximum solve time [us]": 187.8779999060498
+ },
+ "embedded/laboratory-helicopter": {
+  "Samples": 1200,
+  "Samples with active constraints": 308,
+  "QP iterations in total": 1122,
+  "QP iterations per sample, maximum": 11,
+  "QP failures": 0,
+  "Mean solve time [us]": 140.15888166341028,
+  "99th percentile solve time [us]": 618.7771800659903,
+  "Maximum solve time [us]": 1412.4119998086826
+ }
+}

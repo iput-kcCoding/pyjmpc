@@ -1,0 +1,98 @@
+\chapter{Solutions to the exercises}\label{app:solutions}
+The solutions are short on purpose. Numbers come from \code{d_solutions.py} unless they can be computed by hand. Exercises that ask for an experiment have more than one good answer.
+\newcommand{\sol}[1]{\par\smallskip\noindent\textbf{\Cref{#1}.}\enspace}
+
+\section*{\Cref{ch:intro}}
+\sol{ex:intro1} The largest change is 1.08 at the step of the setpoint. The plant has no feedthrough, but a small damping, and an input that changes fast can compensate the oscillation.
+\sol{ex:intro2} If the model is exact, no disturbance acts, the setpoint is known in advance, and the horizon reaches the end of the task, so that no new information enters. For a horizon that moves on, the plans differ even with an exact model, because each plan sees one more sample.
+\sol{ex:intro3} The result does not change (difference below $10^{-5}$, the accuracy of the solver). The number of constraints matters: they are part of every iteration, also if they are not active.
+
+\section*{\Cref{ch:models}}
+\sol{ex:mod1} With $\omega=0$ the condition becomes $T_s>2/\sigma$. This is the known limit $\abs{1-\sigma T_s}\le1$ of the explicit Euler method.
+\sol{ex:mod2} $q=1$ and $\delta=0.5$. With $\Gamma(t)=1-\ee^{-t}$, $x(k+1)=0.368x(k)+0.239\,u(k-2)+0.393\,u(k-1)$. Three states are needed, one for the process and two for past inputs. The input coefficients add up to $1-\ee^{-1}=0.632$, which gives the static gain 1.
+\sol{ex:mod3} After $q+1$ samples the shift register contains only the new inputs, so it can be set to any value. Its eigenvalues are zero and have no counterpart $\ee^{\lambda T_s}$ with finite $\lambda$. The stored inputs are known exactly, and any error disappears after $q+1$ samples. A Kalman filter with process noise on these states corrects values that need no correction. Entries of
+zero in $Q_w$ for these states are the better choice.
+\sol{ex:mod4} Three equilibria exist for jacket temperatures between 298.1 and 303.2\,K. From 300\,K, a change of $-1.9$\,K or $+3.2$\,K suffices.
+
+\section*{\Cref{ch:prediction}}
+\sol{ex:pred1} $\Ae=\begin{bsmallmatrix}a&0\\a&1\end{bsmallmatrix}$, $\Be=\begin{bsmallmatrix}b\\b\end{bsmallmatrix}$, and with $S_1=b$, $S_2=b(1+a)$, $S_3=b(1+a+a^2)$, $\Phi=\begin{bsmallmatrix}S_1&0\\S_2&S_1\\S_3&S_2\end{bsmallmatrix}$.
+\sol{ex:pred2} $\sum_{l\ge0}A^l=(I-A)^{-1}$ for a stable $A$. By \cref{lem:schur}, the matrix in \cref{eq:rank} has rank $n+\rank\bigl(C(I-A)^{-1}B\bigr)$. A zero at 1 thus means that the static gain does not have full row rank.
+\sol{ex:pred3} Yes. A constant load at the input disappears in the difference of two state equations. The incremental model is exact again after the sample in which the load appears, and at rest the input compensates the load.
+\sol{ex:pred4} Each plan of the first scheme is also a plan of the second one, with zero for the additional moves. The minimum over the larger set cannot be greater. Limits do not change the argument.
+
+\section*{\Cref{ch:optimisation}}
+\sol{ex:opt1} Both contribute equally: $(1\cdot6)^2=(3\cdot2)^2=36$.
+\sol{ex:opt2} $2\cdot10+1=21$ variables and $2\cdot3\cdot15=90$ constraints.
+\sol{ex:opt3} $\mathbf 1\otimes u(k-1)+\mathcal T\Delta U\ge u_{\min}$ is multiplied by $-1$: $-\mathcal T\Delta U\le-u_{\min}+u(k-1)$. A larger present input leaves more room to go down.
+\sol{ex:opt4} If the limits are not active, their multipliers are zero, and \cref{thm:soft} gives $\varepsilon^*=0$.
+\sol{ex:opt5} Only $f$ changes: it receives the entry $\rho$ for $\varepsilon$. The condition $\varepsilon\ge0$ is now necessary, since $\rho\varepsilon+\half w\varepsilon^2$ has its minimum at $-\rho/w<0$. It adds one row to $M$.
+
+\section*{\Cref{ch:estimation}}
+\sol{ex:est1} The Riccati equation gives $P^2-qP-q=0$, so $P=\half(q+\sqrt{q^2+4q})$ and $L=P/(P+1)$. For $q\to0$, $L\approx\sqrt q\to0$: the filter averages for a long time. For $q\to\infty$, $L\to1$: it believes the sensor.
+\sol{ex:est2} The estimation error stays constant, $\epsilon(k+1)=\epsilon(k)$, so the estimator is not asymptotically stable. The closed loop keeps this pole at 1. It does not grow without bound, but an error of the increment that appears once remains and causes a permanent deviation of the output.
+\sol{ex:est3} The true variances are 0.01\,K$^2$ and 25\,kPa$^2$. With $R_v=I$ the filter trusts the pressure too much and the temperature too little. Dividing each output by its standard deviation, that is, scaling the rows of $C$, makes $R_v=I$ correct.
+\sol{ex:est4} The Hautus matrix of $(\Ce,\Ae)$ consists of the rows $[A-\lambda I\ \ 0]$, $[CA\ \ (1-\lambda)I]$ and $[0\ \ I]$. The last row fixes the second column block, and full column rank remains exactly if $[A-\lambda I;CA]$ has rank $n$. If $Av=\lambda v$ with $\abs\lambda\ge1$, then $CAv=\lambda Cv$, which is not zero if $(C,A)$ is detectable.
+
+\section*{\Cref{ch:qp}}
+\sol{ex:qp1} The free minimiser $(1,2)$ violates the limit. With $z=(1-\lambda,2-\lambda)$ and $z_1+z_2=1$ it follows that $\lambda=1$ and $z=(0,1)$.
+\sol{ex:qp2} The free minimiser is $(1,1)$, and clipping gives $(0.5,1)$ with the cost $-2.75$. The solution is $(0.5,1.25)$ with $\lambda=0.75$ and the cost $-2.8125$: the second variable compensates for the limit of the first one.
+\sol{ex:qp3} $P=\begin{bsmallmatrix}2&1\\1&1\end{bsmallmatrix}$ and $c=(-2,-1.5)$. Sweep 1: $\lambda=(1,0.5)$. Sweep 2: $\lambda=(0.75,0.75)$. The limit is $(0.5,1)$ with $z=(0.5,0.5)$, and the error halves with each sweep.
+\sol{ex:qp4} $P=MH^{-1}M\T$ has at most rank $n_z$. The multipliers are then not always unique, but the proof only uses $P_{ii}>0$ and the uniqueness of $z$.
+
+\section*{\Cref{ch:ip}}
+\sol{ex:ip1} $z+1=\lambda$, $t=z$ and $\lambda t=\tau$ give $z(z+1)=\tau$ and $z(\tau)=\half(\sqrt{1+4\tau}-1)$. For small $\tau$, $z\approx\tau$.
+\sol{ex:ip2} $D\gamma$ has the elements $\frac{\lambda_i}{t_i}\frac{\sigma\mu}{\lambda_i}=\frac{\sigma\mu}{t_i}$, which is $\kappa_i$ without the product.
+\sol{ex:ip3} At a feasible point $M\Delta z+\Delta t=0$ and $H\Delta z+M\T\Delta\lambda=0$. After a full step the products are $\Delta\lambda_i\Delta t_i$, and $\mu_{\text{aff}}=\Delta\lambda\T\Delta t/n_c=\Delta z\T H\Delta z/n_c$. If this is small compared to $\mu$, $\sigma$ is almost zero, and the corrector is a Newton step with a correction of second order.
+\sol{ex:ip4} $200\cdot81=16200$ against $9^3/3=243$, a ratio of 67, or half of it if the symmetry is used. Doubling the horizon doubles the rows of the output limits and thus at most the first number. The factorisation does not change.
+\sol{ex:ip5} In 103 of the 200 problems the method does not converge within 200 iterations or meets a singular matrix. The points approach the boundary too early, and the step length falls to almost zero. With Wright's choice the largest number of iterations is 15.
+
+\section*{\Cref{ch:numerics}}
+\sol{ex:num1} The elements of the pressure are larger by a factor of $(10^5/10)^2=10^8$. Weights that are reciprocal to the ranges, $10^{-5}$ and $0.1$, or units such as bar repair it.
+\sol{ex:num2} From \cref{tab:pendulum}, $\cond(H)=10^8$ at $\Np=40$. Eight more decades need $8/(2\log_{10}1.409)=27$ samples, so $\Np\approx67$.
+\sol{ex:num3} With a tolerance of $10^{-6}$ the inputs differ by up to 0.09, with $10^{-12}$ by $3\times10^{-6}$. The problems are equivalent. The first number shows the accuracy of the solver on a badly conditioned problem and not a difference of the formulations (\cref{thm:accuracy}).
+
+\section*{\Cref{ch:loop}}
+\sol{ex:cl1} Two states and two outputs give $4+2=6$ poles: $0.953\pm0.044\jj$, $0.0007$ and 1 for the regulator, $0.024\pm0.088\jj$ for the estimator. The complete matrix has $2+4+1=7$ rows: states of the plant, memory of the controller and last input. Five poles are the same, and two are zero, because the memory of the outputs is
+overwritten at each sample. The pole at 1 is missing. One input cannot move two outputs independently (\cref{eq:rank}), and the pole describes a constant offset between $y$ and $Cx$, which the matrix with absolute states does not contain.
+\sol{ex:cl2} The plant $G(s)=\frac{s-1}{s(s-2)}$ with the controller $\frac{14s-1}{s-9}$ has the closed-loop polynomial $s(s-2)(s-9)+(s-1)(14s-1)=(s+1)^3$. The loop is stable, the controller has a pole at $+9$. No stable controller can stabilise this plant.
+\sol{ex:cl3} The shifted plan $\du^*(1),\dots$ must be admissible at the next sample. With blocks, its moves lie one sample before the permitted ones.
+\sol{ex:cl4} On the grid of the figure the boundary is the same. Unstable points occur only up to $\Np=9$, and they cover 7.0\,\% of the grid in both cases.
+
+\section*{\Cref{ch:implementation}}
+\sol{ex:im1} $n_c=14$, $n_z=3$, $n_\xi=3$ and $n_r=1$ give $14\cdot8+18+15+15+2=162$ numbers, or 0.63\,KiB in single precision. Limits, scale factors and operating points add the rest.
+\sol{ex:im2} $H^{-1}$ is needed only for the test, so $n_z^2$ numbers can be saved. The solver must then run at each sample, or a stored Cholesky factor of $H$, half as large, replaces the inverse. Offsets such as $f_0$ vanish if the operating point is zero.
+\sol{ex:im3} Sensor, controller and actuator act directly, whereas the plant output depends only on the state. The chain is therefore open between input and output of the plant. With a feedthrough the four blocks would form a loop without memory.
+
+\section*{\Cref{ch:linear}}
+\sol{ex:lin1} The largest pitch angle falls from 1.116 to 1.054\,rad, the RMS error of the rotation rises from 0.348 to 0.357\,rad, and the iterations fall from 495 to 424.
+\sol{ex:lin2} One input cannot hold a pitch angle of 0.1\,rad and a constant altitude, see \cref{eq:rank}. The altitude is the integral of the climb rate. In the simulation, the final altitude is 400.0\,m and the pitch angle returns to zero.
+\sol{ex:lin3} The steady state of the third equation is $h_3=6.22+1.776\,(u_2-7)$, so $u_2\le9.13$\,V. With the inverse of the static gain, the condition for the deviations of the lower levels becomes $0.529\,(h_1-15.07)-0.298\,(h_2-15.00)\le2.13$.
+\sol{ex:lin4} The largest height falls from 1.255 to 1.059, and the largest pole from 0.985 to 0.978.
+
+\section*{\Cref{ch:nonlinear}}
+\sol{ex:nl1} $h_3=\frac1{2g}\bigl(\frac{(1-\gamma_2)k_2u_2}{a}\bigr)^2$ and $h_4$ with index 1 and $u_1$. For 10\,cm, $u_2=8.88$\,V and $u_1=8.96$\,V.
+\sol{ex:nl2} For small angles the acceleration $\ddot\theta$ of the pendulum is $\bigl((M+m)g\,\theta-F\bigr)/(\ell M)$. The unstable pole is $\sqrt{0.665\cdot9.81/(0.305\cdot0.455)}=6.86\unit{s^{-1}}$, and $\ee^{6.86\cdot0.05}=1.409$.
+\sol{ex:nl3} Yes. The largest elevation is 0.470\,rad, and all QPs are solved. The margin has to cover the difference between plant and model.
+\sol{ex:nl4} The loop reaches 375\,K and returns to 325\,K, but 43 QPs fail, and the temperature overshoots to 406\,K. A loop that settles is not necessarily a good one.
+
+\section*{\Cref{ch:cases}}
+\sol{ex:cs1} The overshoot falls to 3\,\%, and the angle settles in 7.5\,s. The largest pole except the one at 1 is 0.960, as for the tuned controller, compared with 0.997 before.
+\sol{ex:cs2} Yes. The largest torque computed from the plant states is 40.00\,N\,m, with three samples at the limit. The prediction is right, because plant and model are equal and start in the same state.
+\sol{ex:cs3} The shaft is twisted by 128\,N\,m at the start, and the prediction says zero. After one sample the error is 41\,N\,m, after ten 0.6. During this time the plant reaches $-98$\,N\,m, while the predicted torque stays near its limit of $-78.5$. The controller believes that it respects the limit.
+
+\section*{\Cref{ch:embedded}}
+\sol{ex:em1} The largest difference is 0.233\,V, the number of \cref{tab:precision}. Double precision with the original tolerance of $10^{-4}$ already differs by 0.150\,V. Most of the difference thus comes from the tolerance.
+\sol{ex:em2} With the weights 0.1 and 10, input 1 does all the work and ends at $-0.997$, and input 2 stays at 0.006. With 0.1 and 0.2, the final inputs are $(0.35,3.37)$ after the step and $(-1.74,-1.85)$ after the detour. The output is 1.000 in both cases.
+\sol{ex:em3} The setpoint needs the input 0.33. For a step of 0.01 the valve can take this value, and the loop comes to rest. For all larger steps in the test it cannot, and the output oscillates permanently, with a range of 0.0006 for a step of 0.02 up to 0.045 for 0.5. \Cref{thm:offset} assumes that the output converges. The integral action prevents that as long as an error remains.
+
+\section*{\Cref{ch:charging}}
+\sol{ex:ch1} $I=\sqrt{0.05\cdot20/(1.2\cdot0.0323)}=5.1\unit A$. The simulation shows 5.0 to 5.2\,A between 20 and 30 minutes.
+\sol{ex:ch2} $3.61\unit{A\,h}/7.73\unit A=28.0$\,min. The limits and the start cost 4\,min, or 12\,\%.
+\sol{ex:ch3} The controller needs $z$ as an output. Since no sensor for it exists, it is an unmeasured output, and an initial error remains forever (\cref{thm:drift}). The charge ends by itself at 80\,\%. The weights must be chosen such that the current is still limited by the constraints until shortly before the end.
+\sol{ex:ch4} The voltage limit becomes active first, after 23\,min, because the resistance is higher in a cold cell. The temperature does not exceed 37\,°C, and the charge takes 31.5\,min. The model suggests that charging in the cold is harmless. It does not contain lithium plating, which is favoured by low temperature.
+
+\section*{\Cref{ch:comparison}}
+\sol{ex:co1} With $n_z=\Np$ and about $10\Np$ constraints (input, move and three outputs with two sides each), one dense iteration costs about $5\Np^3$ for $M\T DM$ with symmetry and $\Np^3/3$ for the factorisation. A Riccati recursion costs about $\Np(\frac73n^3+4n^2m+2nm^2)=660\Np$. They are equal for $\Np\approx11$. Only the order of magnitude is meaningful, since
+the implementations use the processor differently well.
+\sol{ex:co2} Only $u_{\max}$ in $b$ changes, and it takes a different value for each move. If the SOC of the last plan is used for it, $M$ and the precomputed matrices remain valid. If the limit depends on the SOC of the \emph{present} plan, new rows in $M$ are necessary.
+\sol{ex:co3} In 5\,s the higher current produces additional heat of $0.032\,(6.52^2-5.90^2)\cdot5=1.2$\,J. With $mc_p=61$\,J/K, the temperature rises by 0.02\,K. The next measurement shows this, and the next iteration starts from a better point.

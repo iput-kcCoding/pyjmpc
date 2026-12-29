@@ -1,0 +1,28 @@
+{
+ "median_and_largest_iterations_and_failures": {
+  "wright": [
+   9.0,
+   15,
+   0
+  ],
+  "sigma = 0": [
+   200.0,
+   200,
+   103
+  ]
+ },
+ "median_and_smallest_step": {
+  "wright": [
+   0.9355337202281282,
+   0.08471694449133332
+  ],
+  "sigma = 0": [
+   0.730754270544938,
+   5.998248887131421e-282
+  ]
+ },
+ "input_difference_normalised_slacks": {
+  "1e-06": 0.09109632462446748,
+  "1e-12": 2.9436473321098333e-06
+ }
+}

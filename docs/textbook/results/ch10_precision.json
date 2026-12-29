@@ -1,0 +1,62 @@
+{
+ "linear/oscillatory-siso": [
+  0.010377310433345804,
+  0.010380002399695637,
+  {
+   "Constants [byte]": 692,
+   "Static variables [byte]": 648,
+   "Total [byte]": 1340
+  },
+  0
+ ],
+ "linear/cessna": [
+  0.09142492506457775,
+  0.09241784373578306,
+  {
+   "Constants [byte]": 2596,
+   "Static variables [byte]": 1696,
+   "Total [byte]": 4292
+  },
+  0
+ ],
+ "linear/helicopter": [
+  0.038120865957899736,
+  0.03638959829249344,
+  {
+   "Constants [byte]": 19384,
+   "Static variables [byte]": 5612,
+   "Total [byte]": 24996
+  },
+  0
+ ],
+ "linear/quadcopter": [
+  0.0,
+  9.479619423836613e-06,
+  {
+   "Constants [byte]": 4868,
+   "Static variables [byte]": 1360,
+   "Total [byte]": 6228
+  },
+  0
+ ],
+ "nonlinear/inverted-pendulum": [
+  2.359021949378707,
+  12.67612295402893,
+  {
+   "Constants [byte]": 15812,
+   "Static variables [byte]": 7908,
+   "Total [byte]": 23720
+  },
+  400
+ ],
+ "embedded/laboratory-helicopter": [
+  0.23288636499625337,
+  0.2327383580698461,
+  {
+   "Constants [byte]": 14416,
+   "Static variables [byte]": 6660,
+   "Total [byte]": 21076
+  },
+  0
+ ]
+}

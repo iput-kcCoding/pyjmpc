@@ -1,0 +1,116 @@
+{
+ "linear/oscillatory-siso": {
+  "hildreth": [
+   2.0,
+   7,
+   0
+  ],
+  "wright": [
+   9.0,
+   11,
+   0
+  ],
+  "mehrotra": [
+   6.0,
+   8,
+   0
+  ],
+  "difference": 4.46440826223915e-07,
+  "problems": 15
+ },
+ "linear/cessna": {
+  "hildreth": [
+   2000.0,
+   2000,
+   14
+  ],
+  "wright": [
+   17.0,
+   21,
+   0
+  ],
+  "mehrotra": [
+   11.0,
+   13,
+   0
+  ],
+  "difference": 0.00011796745897801365,
+  "problems": 25
+ },
+ "linear/helicopter": {
+  "hildreth": [
+   702.0,
+   2000,
+   15
+  ],
+  "wright": [
+   14.0,
+   15,
+   0
+  ],
+  "mehrotra": [
+   9.0,
+   12,
+   0
+  ],
+  "difference": 0.0008735737027339846,
+  "problems": 40
+ },
+ "linear/rossiter-mimo": {
+  "hildreth": [
+   15.0,
+   15,
+   0
+  ],
+  "wright": [
+   18.0,
+   18,
+   0
+  ],
+  "mehrotra": [
+   13.0,
+   13,
+   0
+  ],
+  "difference": 0.004724579937433096,
+  "problems": 3
+ },
+ "documentation/quadruple-tank": {
+  "hildreth": [
+   25.0,
+   34,
+   0
+  ],
+  "wright": [
+   16.0,
+   17,
+   0
+  ],
+  "mehrotra": [
+   10.0,
+   10,
+   0
+  ],
+  "difference": 9.734066808221586e-05,
+  "problems": 26
+ },
+ "documentation/reactor": {
+  "hildreth": [
+   14.0,
+   52,
+   0
+  ],
+  "wright": [
+   9.0,
+   11,
+   0
+  ],
+  "mehrotra": [
+   7.0,
+   8,
+   0
+  ],
+  "difference": 0.0002943550632852343,
+  "problems": 25
+ }
+}

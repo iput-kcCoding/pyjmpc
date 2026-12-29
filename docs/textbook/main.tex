@@ -1,0 +1,98 @@
+% Model Predictive Control with jMPC
+% Compile with pdflatex only (three runs); no bibtex, no shell-escape.
+% The style files mpctext.sty, mpcbook.sty and pybammextras.tex are those of the PyBaMM book.
+\documentclass[10pt,oneside]{book}
+\usepackage{mpctext}
+\usepackage[english]{babel}
+\idfalse
+% tlmgr install inconsolata, if the font is missing; the book compiles without it
+\IfFileExists{inconsolata.sty}{\usepackage[scaled=0.92,varqu,hyphenate]{inconsolata}}{}
+\input{pybammextras}
+\hypersetup{pdftitle={Model Predictive Control with jMPC},pdfauthor={Iput Kasiyanto},bookmarksnumbered}
+
+% ---- Commands of this book
+\usepackage{mathtools,float}
+\graphicspath{{figures/}}
+\newcommand{\code}[1]{\py{#1}}
+\newcommand{\abs}[1]{\left\lvert#1\right\rvert}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\ee}{\mathrm{e}}
+\newcommand{\jj}{\mathrm{j}}
+\newcommand{\dx}{\Delta x}
+\newcommand{\du}{\Delta u}
+\newcommand{\Np}{N_p}
+\newcommand{\Nc}{N_c}
+\newcommand{\Ae}{A_e}\newcommand{\Be}{B_e}\newcommand{\Ce}{C_e}
+\newcommand{\half}{\tfrac12}
+\DeclareMathOperator{\trace}{tr}
+\DeclareMathOperator{\eig}{eig}
+\DeclareMathOperator{\cond}{cond}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\lstset{literate={°}{{$^\circ$}}1}
+% \unit{A} is a thin space and an upright unit here, not the siunitx command
+\AtBeginDocument{\RenewDocumentCommand{\unit}{m}{\,\mathrm{#1}}}
+\AddToHook{env/theorem/begin}{\tolerance=2000\emergencystretch=6em}
+\newenvironment{keyidea}[1][Key idea]{\begin{ide}{#1}}{\end{ide}}
+\newenvironment{caution}[1][Caution]{\begin{awas}{#1}}{\end{awas}}
+\newenvironment{tryit}[1][Try it]{\begin{coba}{#1}}{\end{coba}}
+\renewtcolorbox{objectives}{enhanced,breakable,colback=cA!5,colframe=cA,boxrule=0pt,leftrule=3pt,sharp corners,
+  before upper={\textbf{Learning objectives}\par\smallskip\begin{itemize}},after upper={\end{itemize}}}
+\newlist{exerciselist}{enumerate}{1}
+\setlist[exerciselist]{label=\textbf{\thechapter.\arabic*},ref=\thechapter.\arabic*,leftmargin=3em,itemsep=3pt}
+\crefname{exerciselisti}{Exercise}{Exercises}
+\renewenvironment{exercises}{\section*{Exercises}\addcontentsline{toc}{section}{Exercises}%
+  \begin{exerciselist}}{\end{exerciselist}}
+% \plot{file}{width}{caption}{label}; \example{key}{caption}{label} is a figure of one example
+\newcommand{\plot}[4]{\begin{figure}[htbp]\centering\includegraphics[width=#2\linewidth]{#1}\caption{#3}\label{#4}\end{figure}}
+\newcommand{\outputplot}[3]{\plot{#1}{1}{#2 Blue: outputs, dashed: setpoint, green: inputs, dotted orange: limits.}{#3}}
+\makeatletter\renewcommand{\rows}[1]{\@@input tables/#1.tex }\makeatother
+\usepackage{longtable}
+\newcommand{\minus}{\text{-}}
+
+\begin{document}
+\frontmatter
+\input{chapters/titlepage}
+\tableofcontents
+\input{chapters/preface}
+
+\mainmatter
+\part{From model to optimisation}
+\include{chapters/ch01_introduction}
+\include{chapters/ch02_models}
+\include{chapters/ch03_prediction}
+\include{chapters/ch04_optimisation}
+\include{chapters/ch05_estimation}
+
+\part{Solving the quadratic programme}
+\include{chapters/ch06_quadratic}
+\include{chapters/ch07_interior}
+\include{chapters/ch08_numerics}
+
+\part{The closed loop}
+\include{chapters/ch09_closed_loop}
+\include{chapters/ch10_implementation}
+
+\part{Tutorials: the examples of jMPC}
+\include{chapters/ch11_linear}
+\include{chapters/ch12_nonlinear}
+\include{chapters/ch13_cases}
+\include{chapters/ch14_embedded}
+
+\part{Application: fast charging of a lithium-ion cell}
+\include{chapters/ch15_charging}
+\include{chapters/ch16_comparison}
+
+\appendix
+\part{Appendices}
+\include{appendices/a_background}
+\include{appendices/b_notation}
+\include{appendices/c_map}
+\include{appendices/d_solutions}
+\include{appendices/e_record}
+
+\backmatter
+\renewcommand{\bibname}{References}
+\clearpage\phantomsection\addcontentsline{toc}{chapter}{\bibname}
+\input{refs}
+\end{document}

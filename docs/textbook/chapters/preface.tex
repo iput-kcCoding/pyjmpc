@@ -1,0 +1,40 @@
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+\markboth{Preface}{Preface}
+
+A model predictive controller solves an optimisation problem at every sample. It knows the limits of
+the plant and plans with them, where a classical controller only meets them. The price is an
+algorithm that is harder to understand than three gains. Libraries hide this algorithm well, until
+the day on which the controller behaves in an unexpected way.
+
+The jMPC Toolbox is a good object of study. It is small enough to be read completely, it contains every
+step from the linear model to the generated C code, and its examples range from a small academic system
+to a distillation column with 32 states. This book derives what the toolbox computes, proves the
+properties on which it relies, and follows the examples one by one. Where the code departs from the
+theory, or where an example shows more than its author describes, the text says so.
+
+\section*{Who should read it}
+Engineers and graduate students who know linear algebra, differential equations and the basics of
+state-space control. Optimisation is developed from the beginning in
+\cref{ch:qp,ch:ip}. \Cref{app:background} collects the mathematics that is used repeatedly.
+
+\section*{How to read it}
+\Cref{ch:models,ch:prediction,ch:optimisation} are the core. A reader who wants to tune a
+controller should add \cref{ch:estimation,ch:loop}, and one who wants to run it on a microcontroller
+\cref{ch:numerics,ch:implementation}. The tutorials of Part IV refer back to the theory, so that one can also start there.
+Part V treats the fast charging of a lithium-ion cell and compares the linear controller
+of jMPC with a nonlinear controller that uses acados.
+
+\section*{Software}
+The code in this book uses \emph{pyjmpc}, a Python port of jMPC. It repeats the ten reference
+simulations of the original, with the same number of solver iterations. \Cref{app:map} translates every
+name into MATLAB, so that the book can be read with the original toolbox as well. The manual of pyjmpc
+describes installation and use. All listings are taken from scripts in the folder \code{code}:
+\begin{lstlisting}[language={}]
+python code/ch03_prediction.py      # writes figures/, tables/ and results/
+\end{lstlisting}
+
+\section*{Kinds of statement}
+A theorem or proposition is proved, or a reference is given for the proof. A number in the text comes
+from a script, unless a source is cited. A rule of thumb is called one. Reports about the original
+toolbox distinguish between what was run and what was only read.

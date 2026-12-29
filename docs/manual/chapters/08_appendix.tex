@@ -1,0 +1,68 @@
+\chapter{Troubleshooting}
+\label{ch:trouble}
+
+\begin{longtable}{P{0.34\textwidth}P{0.60\textwidth}}
+\toprule \thead Observation & \sffamily Cause and remedy \\ \midrule \addlinespace \endhead
+\addlinespace \bottomrule \endfoot
+The input jumps at the first sample & The controller assumes an input of zero. Set \code{initial\_input} to the operating point \\ \addlinespace
+The output is driven away from the setpoint & The plant first reacts in the wrong direction and the horizon is too short. Increase \code{prediction\_horizon} \\ \addlinespace
+The output oscillates & The model differs from the plant or the controller is too fast. Increase \code{input\_weights}, check the sign and unit of the inputs \\ \addlinespace
+Status \code{INFEASIBLE} & Output limits contradict each other. Make them soft \\ \addlinespace
+Status \code{INFEASIBLE} with soft limits only & The test of the Mehrotra method is too strict. Use \code{solver="wright"} \\ \addlinespace
+Status \code{MAX\_ITERATIONS} & Check the condition number of \code{controller.H}, set \code{normalise\_slacks=True} \\ \addlinespace
+A soft limit is violated & Increase its weight tenfold \\ \addlinespace
+``The Hessian is not positive definite'' & An input weight is zero, or the horizon is very long and the plant is unstable. Increase the input weights \\ \addlinespace
+A constant error remains & The setpoint cannot be reached within the limits, or there are more setpoints than inputs \\ \addlinespace
+``Compilation failed'' & \code{gcc} is missing \\ \addlinespace
+The interface does not start & Tk is missing, see Section~\ref{sec:installation} \\
+\end{longtable}
+
+\chapter{Glossary}
+\label{ch:glossary}
+
+\begin{longtable}{P{0.24\textwidth}P{0.70\textwidth}}
+\toprule \thead Term & \sffamily Meaning \\ \midrule \addlinespace \endhead
+\addlinespace \bottomrule \endfoot
+Active limit & Limit that the optimal input touches \\ \addlinespace
+Blocking & Keeping the planned input constant for several samples \\ \addlinespace
+Condition number & Factor by which a calculation can amplify rounding errors \\ \addlinespace
+Horizon & Number of samples that the controller predicts or plans \\ \addlinespace
+Interior point method & Solver that approaches the limits from inside \\ \addlinespace
+Iteration & One step of the solver towards the solution \\ \addlinespace
+MEX & Compiled C code that MATLAB or Octave can call \\ \addlinespace
+MPC & Model predictive control \\ \addlinespace
+Operating point & State and input around which a nonlinear plant is linearised \\ \addlinespace
+PIL & Processor in the loop: the target processor calculates, the plant is simulated \\ \addlinespace
+QP & Quadratic programme: quadratic cost with linear limits \\ \addlinespace
+Setpoint & Desired value of an output \\ \addlinespace
+Slack & Amount by which a soft limit is violated \\ \addlinespace
+SOC & State of charge of a battery \\ \addlinespace
+Warm start & Beginning a calculation from the previous solution \\
+\end{longtable}
+
+\chapter{Building this manual}
+
+\begin{lstlisting}[style=sh]
+sudo apt install latexmk texlive-latex-extra texlive-pictures \
+    texlive-science texlive-fonts-extra tex-gyre
+latexmk -pdf pyjmpc-manual.tex
+\end{lstlisting}
+
+In TeXstudio, open \code{pyjmpc-manual.tex} and select \key{Build \& View}. Run
+\key{Tools $\rightarrow$ Index} once and build again to update the index.
+
+\begin{manualtable}{P{0.34\textwidth}L}{Files of the manual.}{tab:files}
+\thead File or folder & \sffamily Content \\ \midrule
+\code{pyjmpc-manual.tex} & Main file with title, release, author and date \\
+\code{preamble.tex} & Page style, tables, code and diagram styles \\
+\code{chapters}, \code{tables} & Text of the chapters and generated rows of the tables \\
+\code{figures}, \code{screenshots} & Charts (PDF) and images of the interface (PNG) \\
+\code{examples} & Python scripts of the manual \\
+\code{tools} & Scripts that create figures, tables, screenshots and the API chapter \\
+\end{manualtable}
+
+\begin{thebibliography}{9}
+\addcontentsline{toc}{chapter}{Bibliography}
+\bibitem{jmpc} J.~Currie, \emph{jMPC Toolbox}, release 3.22, 2023.
+  \url{https://github.com/jonathancurrie/jMPC}
+\end{thebibliography}

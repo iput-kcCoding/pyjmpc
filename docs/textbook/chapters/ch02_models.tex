@@ -1,0 +1,154 @@
+\chapter{Models}\label{ch:models}
+\begin{objectives}
+\item discretise a linear model exactly, with and without dead time;
+\item linearise a nonlinear model and handle its operating point;
+\item classify inputs and outputs as jMPC does.
+\end{objectives}
+
+\section{The class of models}
+jMPC predicts with a discrete linear state-space model
+\begin{equation}
+x(k+1)=Ax(k)+Bu(k)+B_dd(k),\qquad y(k)=Cx(k),\label{eq:ss}
+\end{equation}
+with $x\in\R^n$, manipulated inputs $u\in\R^m$, measured disturbances $d\in\R^{m_d}$ and outputs
+$y\in\R^p$. In the software, $u$ and $d$ are columns of one input matrix, and an index list marks the
+disturbances.
+
+There is no direct feedthrough $Du$. This is no loss for real plants: the output is measured first and the
+input is computed from it, so the input cannot act on the same measurement. If a model contains
+feedthrough, for instance the ohmic voltage drop of a battery, the actuator dynamics or a delay of one
+sample turns the input into a state (\cref{sec:deadtime,sec:cellmodel}).
+
+\begin{definition}[Roles of the signals]
+A \emph{measured disturbance} is an input that the controller knows but does not choose. An
+\emph{unmeasured output} is an output that the model predicts and that may have limits, although no sensor
+exists. An \emph{uncontrolled output} is an output without setpoint, whose weight is zero. Its limits remain active.
+\end{definition}
+
+\section{Discretisation}\label{sec:zoh}
+Physical models are continuous, $\dot x=A_cx+B_cu$. Between two samples the actuator holds its value.
+\begin{proposition}[Zero-order hold]\label{prop:zoh}
+Let $u(t)=u(k)$ for $kT_s\le t<(k+1)T_s$. Then $x(k)=x(kT_s)$ satisfies \cref{eq:ss} exactly with
+\begin{equation}
+A=\ee^{A_cT_s},\qquad B=\int_0^{T_s}\ee^{A_c\tau}\,\dd\tau\,B_c,\qquad
+\exp\left(\begin{bmatrix}A_c&B_c\\0&0\end{bmatrix}T_s\right)=\begin{bmatrix}A&B\\0&I\end{bmatrix}.\label{eq:vanloan}
+\end{equation}
+\end{proposition}
+\begin{proof}
+The variation of constants gives $x(T_s)=\ee^{A_cT_s}x(0)+\int_0^{T_s}\ee^{A_c(T_s-s)}B_cu\,\dd s$.
+Substitute $\tau=T_s-s$ for the first two formulas. For the third, let the input be a state with
+$\dot u=0$. The joint state $[x;u]$ obeys a linear differential equation with the block matrix, and its
+transition matrix over $T_s$ maps $[x(0);u]$ to $[Ax(0)+Bu;u]$ for all $x(0)$ and $u$.
+\end{proof}
+The block formula goes back to Van Loan \cite{vanloan1978}. It needs one matrix exponential and no inverse of
+$A_c$, which does not exist for models with an integrator. The software uses it in \code{c2d} and
+\code{StateSpace.to_discrete}.
+
+\begin{corollary}[Poles]\label{cor:poles}
+The eigenvalues of $A$ are $\ee^{\lambda T_s}$, with $\lambda$ the eigenvalues of $A_c$. The discrete
+model is stable exactly if the continuous model is.
+\end{corollary}
+\begin{proof}
+The Schur form $A_c=QTQ^*$ gives $\ee^{A_cT_s}=Q\ee^{TT_s}Q^*$, whose diagonal holds $\ee^{\lambda T_s}$,
+and $\abs{\ee^{\lambda T_s}}<1$ is equivalent to $\operatorname{Re}\lambda<0$.
+\end{proof}
+The simple Euler approximation $A\approx I+A_cT_s$ does not have this property. An eigenvalue
+$\lambda=-\sigma\pm\jj\omega$ becomes $1+\lambda T_s$ with
+$\abs{1+\lambda T_s}^2=1-2\sigma T_s+(\sigma^2+\omega^2)T_s^2$. It leaves the unit circle if
+\begin{equation}
+T_s>\frac{2\sigma}{\sigma^2+\omega^2}.\label{eq:euler}
+\end{equation}
+For the plant \cref{eq:siso}, $\sigma=1/7$ and $\sigma^2+\omega^2=1/0.7$, so the limit is
+$T_s=0.2\unit s$, although the oscillation has a period of 5.3\,s. \Cref{fig:disc} (left) shows both
+methods with $T_s=0.5\unit s$.
+\snippet{ch02_models.py}{zoh}{Exact discretisation and Euler method}{lst:zoh}
+\plot{discretisation}{1}{Left: the Euler method makes a stable plant unstable. Right: a dead time that is no
+multiple of the sample time is still exact at the samples.}{fig:disc}
+
+\textbf{Choice of the sample time.} jMPC suggests a tenth of the largest time constant. This is a rule of thumb. A
+shorter sample time reacts faster to disturbances, but the same horizon in seconds needs more samples, and the
+problem becomes larger and worse conditioned.
+
+\section{Dead time}\label{sec:deadtime}
+In the process industry, material travels through pipes, so the input acts late:
+$\dot x(t)=A_cx(t)+B_cu(t-\theta)$. A continuous model with dead time has infinitely many states. The
+sampled model has finitely many.
+\begin{proposition}[Fractional dead time]\label{prop:deadtime}
+Let $\theta=qT_s+\delta$ with an integer $q\ge0$ and $0\le\delta<T_s$. With $\Gamma(t)=\int_0^{t}\ee^{A_c\tau}\dd\tau B_c$,
+\begin{equation}
+x(k+1)=Ax(k)+\ee^{A_c(T_s-\delta)}\Gamma(\delta)\,u(k-q-1)+\Gamma(T_s-\delta)\,u(k-q).\label{eq:fract}
+\end{equation}
+\end{proposition}
+\begin{proof}
+During sample $k$ the delayed input $u(t-\theta)$ equals $u(k-q-1)$ for the first $\delta$ seconds and
+$u(k-q)$ afterwards. Apply \cref{prop:zoh} to both intervals:
+$x(kT_s+\delta)=\ee^{A_c\delta}x(k)+\Gamma(\delta)u(k-q-1)$, and then
+$x((k+1)T_s)=\ee^{A_c(T_s-\delta)}x(kT_s+\delta)+\Gamma(T_s-\delta)u(k-q)$.
+\end{proof}
+The past inputs $u(k-1),\dots,u(k-q-1)$ become states in a shift register. This gives a model of the form
+\cref{eq:ss} with additional eigenvalues at zero. The model on the right of \cref{fig:disc} has four
+states, two for the oscillator and two for the past inputs, and agrees with the exact response to
+$10^{-14}$.
+
+The computing time of the controller is also a delay. If the new input is applied $\theta<T_s$ after the
+measurement, \cref{eq:fract} holds with $q=0$. The function \code{c2dd} of jMPC and the argument
+\code{computational_delay} of the port use this case.
+
+\begin{caution}[Order of the states]
+MATLAB may reorder the states when it absorbs dead time, and jMPC keeps the permutation in the property
+\code{Map}. The port places the states of the channels first and the past inputs last. Never assume that
+state $i$ of the discrete model is state $i$ of the physical one: compare outputs.
+\end{caution}
+
+\section{Linearisation}\label{sec:linearisation}
+Let the plant be $\dot x=f(x,u)$, $y=h(x)$, and let $(x_0,u_0)$ be an operating point with $f(x_0,u_0)=0$. With
+$\tilde x=x-x_0$ and $\tilde u=u-u_0$, Taylor's theorem gives
+\begin{equation}
+\dot{\tilde x}=\underbrace{\pd fx}_{A_c}\tilde x+\underbrace{\pd fu}_{B_c}\tilde u+\order{\norm{\tilde x}^2+\norm{\tilde u}^2},
+\qquad \tilde y=\pd hx\tilde x+\order{\norm{\tilde x}^2}.\label{eq:lin}
+\end{equation}
+The model stores $x_0$, $u_0$ and $y_0=h(x_0)$. Measurements, setpoints and limits enter the
+controller in absolute units, and the software subtracts the operating point internally.
+
+The derivatives are computed by central differences. For a step $h$ the truncation error is
+$\order{h^2}$ and the rounding error about $\epsilon/h$ with machine precision $\epsilon$. The sum is smallest for $h\sim\epsilon^{1/3}\approx6\times10^{-6}$,
+relative to the size of the variable, which leaves an error of about $\epsilon^{2/3}\sim10^{-11}$.
+
+\subsection{Finding the operating point}
+If only $u_0$ is given, the software integrates the plant with constant input until it settles, and
+refines the result with a Newton method. Integration selects the stable equilibrium that the
+plant would really reach, where Newton's method alone may converge to any other. For an unstable operating
+point integration cannot work, and $x_0$ has to be supplied.
+
+\subsection{Example: an unstable reactor}\label{sec:reactormodel}
+The stirred tank reactor of jMPC \cite{henson1997} converts a substance of concentration $c_A$ in an exothermic
+reaction, and a jacket of temperature $T_c$ cools it:
+\begin{align}
+\dot c_A&=\tfrac qV(c_{Af}-c_A)-k_0\ee^{-E/RT}c_A,\\
+\dot T&=\tfrac qV(T_f-T)+\tfrac{-\Delta H}{\rho C_p}k_0\ee^{-E/RT}c_A+\tfrac{UA}{\rho C_pV}(T_c-T).
+\end{align}
+The reaction rate grows exponentially with $T$, and heat removal only linearly. Hence several steady
+states exist for the same jacket temperature, a classical property of such reactors \cite{uppal1974}.
+In \cref{fig:cstr} the S-shaped curve has three equilibria for $298.1\unit K<T_c<303.2\unit K$. The operating point
+$T=350\unit K$, $T_c=300\unit K$ lies on the unstable branch. The linearisation there is
+\begin{equation}
+A_c=\begin{bmatrix}-2.00&-0.0357\\209&4.38\end{bmatrix}\unit{min^{-1}},\qquad\lambda=-0.45,\ 2.83\unit{min^{-1}}.
+\end{equation}
+Without control, a small deviation grows by the factor $\ee$ every 21 seconds.
+\plot{reactor_equilibria}{0.95}{Left: steady states of the reactor. Right: the largest real part of the
+poles along this curve.}{fig:cstr}
+Above 361\,K the static curve bends back, but the reactor remains unstable up to 379\,K. There the poles
+are complex, and the instability is an oscillation. A static curve alone does not tell whether an equilibrium is stable.
+
+\begin{ringkas}
+\item The zero-order hold is exact at the samples, also with dead time. The Euler method can make a stable plant unstable.
+\item Dead time becomes a shift register of past inputs.
+\item A linearised model carries its operating point. The controller works with deviations from it.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:mod1} Derive \cref{eq:euler} for a real eigenvalue and compare it with the stability limit of the Euler method that you know.
+\item\label{ex:mod2} Discretise $G(s)=\ee^{-1.5s}/(s+1)$ with $T_s=1\unit s$ by hand. How many states are needed?
+\item\label{ex:mod3} Show that the dead-time states of \cref{eq:fract} are controllable but that their eigenvalues cannot be seen in the poles of the continuous plant. What do they do to a Kalman filter?
+\item\label{ex:mod4} For the reactor, compute the smallest jacket temperature change that makes the operating point disappear.
+\end{exercises}

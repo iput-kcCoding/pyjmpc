@@ -1,0 +1,112 @@
+{
+ "wood-berry radius Np=3": 1.0,
+ "wood-berry radius Np=12": 0.9607186907394227,
+ "column composition, measurement not used": {
+  "largest error": 0.0001982176069917907,
+  "sum of errors": 0.005403774145141149
+ },
+ "column flow rate, measurement not used": {
+  "largest error": 4.72496472480044e-05,
+  "sum of errors": 0.0010213157798041328
+ },
+ "column composition, measurement used": {
+  "largest error": 3.982018563930545e-05,
+  "sum of errors": 0.000858437743260887
+ },
+ "column flow rate, measurement used": {
+  "largest error": 4.716469199983475e-05,
+  "sum of errors": 0.0010214192155502122
+ },
+ "linear tanks, with operating point": {
+  "level 1": 13.162473523501614,
+  "predicted level 3": 9.99999999999973,
+  "level 3 of the plant": 5.3586070016753995
+ },
+ "linear tanks, without": {
+  "level 1": 14.999999988533027,
+  "predicted level 3": 6.142109650778611,
+  "level 3 of the plant": 6.142109650778613
+ },
+ "pendulum Np=15 single=False": {
+  "condition": 9.095814781610363,
+  "failures": 261
+ },
+ "pendulum Np=15 single=True": {
+  "condition": 9.0958148252038,
+  "failures": 264
+ },
+ "pendulum Np=20 single=False": {
+  "condition": 159.82924098362668,
+  "failures": 237
+ },
+ "pendulum Np=20 single=True": {
+  "condition": 159.829275444605,
+  "failures": 238
+ },
+ "pendulum Np=30 single=False": {
+  "condition": 110042.28678052255,
+  "failures": 0
+ },
+ "pendulum Np=30 single=True": {
+  "condition": 110097.77046394556,
+  "failures": 311
+ },
+ "pendulum Np=40 single=False": {
+  "condition": 101424711.1286488,
+  "failures": 0
+ },
+ "pendulum Np=40 single=True": {
+  "condition": 185216074.6744661,
+  "failures": 400
+ },
+ "pendulum Np=60 single=False": {
+  "condition": 91444149483277.8,
+  "failures": 383
+ },
+ "pendulum Np=60 single=True": {
+  "condition": 17736274242.534096,
+  "failures": 400
+ },
+ "helicopter linear plant, largest pitch [rad]": 1.0000000336444972,
+ "helicopter nonlinear plant, largest pitch [rad]": 1.000007693149954,
+ "servo tuned=False": {
+  "overshoot": 0.7319617947114061,
+  "settling samples 2 %": 250,
+  "largest torque": 7.200873726209601,
+  "largest voltage": 55.644894850454726
+ },
+ "servo tuned=True": {
+  "overshoot": 0.28536186239979444,
+  "settling samples 2 %": 90,
+  "largest torque": 53.95207035534622,
+  "largest voltage": 151.61368943109846
+ },
+ "reactor rate limit inf": {
+  "largest jacket step": 18.64891643885309,
+  "largest overshoot": 0.3332773824197943,
+  "lowest jacket": 284.21765324696946,
+  "highest jacket": 309.85870538175595
+ },
+ "reactor rate limit 20": {
+  "largest jacket step": 6.115552444465798,
+  "largest overshoot": 0.333761231783285,
+  "lowest jacket": 287.8549200004772,
+  "highest jacket": 309.8576766880115
+ },
+ "column soft=True": {
+  "largest feed tray": 0.5106551155909355,
+  "failures": 0
+ },
+ "column soft=False": {
+  "largest feed tray": 0.5106551155909353,
+  "failures": 0
+ },
+ "tanks final error [cm]": [
+  1.4310330698208418e-11,
+  1.4406253967536031e-11
+ ],
+ "quadcopter variables": [
+  9,
+  90
+ ]
+}

@@ -1,0 +1,128 @@
+\chapter{Quadratic programmes}\label{ch:qp}
+\begin{objectives}
+\item state and use the optimality conditions of a QP;
+\item derive the dual problem and interpret multipliers;
+\item explain when a QP solver is needed at all, and how Hildreth's method works.
+\end{objectives}
+
+\section{The problem}
+From now on the decision variables are collected in $z=[\Delta U;\varepsilon]\in\R^{n_z}$. The controller solves
+\begin{equation}
+\min_z\ q(z)=\half z\T Hz+f\T z\qquad\text{subject to}\quad Mz\le b,\label{eq:qp}
+\end{equation}
+with $H$ symmetric and positive definite and $M\in\R^{n_c\times n_z}$. In the software, $M$ is called $A$, as in most libraries; this book reserves $A$ for the plant.
+There are no equality constraints, because the prediction has eliminated the states. This form is called \emph{condensed}. The alternative keeps the states as
+variables and the model as equality constraints. It has more variables, but sparse matrices, and solvers such as HPIPM use this structure
+\cite{rao1998,frison2020}. \Cref{sec:timing} compares both.
+
+\begin{proposition}\label{prop:exist}
+If the feasible set $\mathcal F=\{z:Mz\le b\}$ is not empty, \cref{eq:qp} has exactly one solution.
+\end{proposition}
+\begin{proof}
+$q$ grows without bound in every direction, so the search can be restricted to a compact part of $\mathcal F$, where the continuous function $q$ attains its minimum. Two different minimisers would have a
+midpoint in the convex set $\mathcal F$ with a smaller value, since $q$ is strictly convex.
+\end{proof}
+
+\section{Optimality conditions}
+\begin{theorem}[Karush, Kuhn, Tucker]\label{thm:kkt}
+A point $z$ solves \cref{eq:qp} if and only if multipliers $\lambda\in\R^{n_c}$ and slacks $t\in\R^{n_c}$ exist with
+\begin{align}
+Hz+f+M\T\lambda&=0,&&\text{(stationarity)}\label{eq:kkt1}\\
+Mz+t&=b,\quad t\ge0,&&\text{(primal feasibility)}\label{eq:kkt2}\\
+\lambda&\ge0,&&\text{(dual feasibility)}\\
+\lambda_it_i&=0,\quad i=1,\dots,n_c.&&\text{(complementarity)}\label{eq:kkt4}
+\end{align}
+\end{theorem}
+\begin{proof}
+\emph{Sufficiency.} Let $z$ satisfy the conditions and let $\bar z$ be feasible. Because $q$ is convex, $q(\bar z)-q(z)\ge(Hz+f)\T(\bar z-z)=-\lambda\T M(\bar z-z)
+=-\lambda\T(M\bar z-b)-\lambda\T t\ge0$. The last step uses $M\bar z\le b$ and \cref{eq:kkt4}.
+\emph{Necessity.} Let $z$ be optimal and let $M_a$ contain the active rows, those with $t_i=0$. No direction $d$ with $M_ad\le0$ can have $(Hz+f)\T d<0$, since a small step along $d$ would be feasible and better. By Farkas' lemma (\cref{lem:farkas}),
+$-(Hz+f)=M_a\T\lambda_a$ with $\lambda_a\ge0$. The other multipliers are zero.
+\end{proof}
+The conditions have a mechanical meaning. A ball rolls to the lowest point of a bowl with walls. At rest, the force of gravity $-(Hz+f)$ is balanced by the forces $\lambda_i$ of the walls that it touches. A wall
+that is not touched exerts no force.
+
+\begin{example}[One variable]\label{ex:onevar}
+Minimise $\half hz^2+fz$ subject to $z\le b$. Without the limit, $z=-f/h$. If this exceeds $b$, the solution is $z=b$ with $\lambda=-f-hb>0$. For $\Nc=1$ and one input, the MPC thus only
+clips the unconstrained solution. With two or more variables clipping is wrong in general, because the remaining variables should react to the limit.
+\end{example}
+
+\section{When no solver is needed}
+\begin{proposition}\label{prop:global}
+If $z_0=-H^{-1}f$ satisfies $Mz_0\le b$, it solves \cref{eq:qp}.
+\end{proposition}
+\begin{proof}
+\Cref{thm:kkt} holds with $\lambda=0$ and $t=b-Mz_0$.
+\end{proof}
+jMPC tests this first. In many applications most samples end here: in the first example 185 of 200, and in the examples of the quadcopter, the servo and the distillation column all of them. The test needs $H^{-1}$, which is
+computed once before the start.
+
+The test also explains a characteristic of the computing time. The \emph{mean} time is dominated by samples without active limits, but the hardware has to be chosen for the \emph{worst} case, in which limits
+are active and the solver needs all its iterations. Always report both.
+
+\section{Duality}\label{sec:duality}
+For fixed $\lambda\ge0$, the Lagrangian $\mathcal L(z,\lambda)=q(z)+\lambda\T(Mz-b)$ has the minimiser $z(\lambda)=-H^{-1}(f+M\T\lambda)$. Inserting it gives the dual function
+\begin{equation}
+g(\lambda)=-\half\lambda\T P\lambda-c\T\lambda-\half f\T H^{-1}f,\qquad P=MH^{-1}M\T,\quad c=b+MH^{-1}f.\label{eq:dual}
+\end{equation}
+\begin{theorem}[Duality]\label{thm:duality}
+For every feasible $z$ and every $\lambda\ge0$, $g(\lambda)\le q(z)$. If \cref{eq:qp} is feasible, the values agree at the optimum, and
+\begin{equation}
+q(z)-g(\lambda)=\lambda\T t\qquad\text{if}\quad Hz+f+M\T\lambda=0,\ Mz+t=b.\label{eq:gap}
+\end{equation}
+\end{theorem}
+\begin{proof}
+$g(\lambda)\le\mathcal L(z,\lambda)=q(z)-\lambda\T(b-Mz)\le q(z)$. If the stationarity condition holds, $z=z(\lambda)$, so that $g(\lambda)=\mathcal L(z,\lambda)=q(z)-\lambda\T t$, which is \cref{eq:gap}. At a point of \cref{thm:kkt} the right-hand side is zero.
+\end{proof}
+The \emph{duality gap} $\lambda\T t$ bounds the distance from the optimal cost without knowledge of the solution. Interior point methods use it as a stopping criterion.
+
+\textbf{Multipliers as prices.} Let $V(b)$ be the optimal cost as a function of the limits. From $V(b+\delta)\ge g(\lambda^*;b+\delta)=V(b)-\lambda^{*\mathsf T}\delta$ it follows that $-\lambda^*$ is a subgradient of
+$V$. The multiplier $\lambda_i^*$ is the rate at which the cost falls if limit $i$ is relaxed. This is the fact used in \cref{thm:soft}. It also answers an economic question: which limit of the plant is worth an investment?
+
+\section{Hildreth's method}\label{sec:hildreth}
+The dual problem minimises $\half\lambda\T P\lambda+c\T\lambda$ over $\lambda\ge0$. Its limits are so simple that one coordinate at a time can be optimised exactly,
+\begin{equation}
+\lambda_i\leftarrow\max\Bigl(0,\,-\frac{c_i+\sum_{j\ne i}P_{ij}\lambda_j}{P_{ii}}\Bigr),\qquad i=1,\dots,n_c,\ \text{and repeat.}\label{eq:hildreth}
+\end{equation}
+This is Hildreth's method of 1957 \cite{hildreth1957}, the function \code{quad_hildreth}. One sweep costs $n_c^2$ multiplications, and no matrix is factorised.
+\begin{theorem}[Convergence]\label{thm:hildreth}
+Let $H$ be positive definite, let no row of $M$ be zero, and let some $\bar z$ satisfy $M\bar z<b$. Then $z(\lambda)=-H^{-1}(f+M\T\lambda)$ converges to the solution of \cref{eq:qp} under \cref{eq:hildreth}.
+\end{theorem}
+\begin{proof}
+Write $\psi(\lambda)=\half\lambda\T P\lambda+c\T\lambda$. Here $P_{ii}=M_iH^{-1}M_i\T>0$.
+\emph{Descent.} A step moves $\lambda_i$ by $\delta$ to the minimiser of a parabola on $\lambda_i\ge0$, so that $\psi$ falls by at least $\half P_{ii}\delta^2$.
+\emph{Boundedness.} Let $M\bar z\le b-\epsilon\mathbf 1$. The bound $g(\lambda)\le q(\bar z)-\lambda\T(b-M\bar z)$ gives $\epsilon\sum\lambda_i\le q(\bar z)-g(\lambda)$, and the right-hand side does not
+increase.
+\emph{Limit.} The decreases have a finite sum, so all $\delta\to0$. Any limit point $\lambda^*$ of the bounded sequence is a fixed point of every step in \cref{eq:hildreth}. That means $\lambda^*_i\ge0$, $(P\lambda^*+c)_i\ge0$ and $\lambda^*_i(P\lambda^*+c)_i=0$. Since $P\lambda+c=b-Mz(\lambda)$, these are the conditions of
+\cref{thm:kkt}. The solution $z$ is unique, so all limit points give the same $z$.
+\end{proof}
+The method is robust against redundant limits, for which the multipliers are not unique. Its weakness is the speed: near the solution the error falls by a constant factor per sweep, and this factor is close to one if active limits are nearly parallel.
+\Cref{tab:solvers} shows the consequence. For four of the examples a few tens of sweeps suffice. For the aircraft with its almost parallel limits on consecutive predicted outputs, 2000 sweeps are not enough in 14 of 25 problems.
+\begin{table}[htbp]\centering\small\caption{Iterations on the QPs of the closed loops, tolerance $10^{-8}$. Median and maximum; in parentheses the number of problems that reached the limit of 2000 sweeps.}\label{tab:solvers}
+\begin{tabular}{@{}lrrrrrrr@{}}\toprule
+& & \multicolumn{2}{c}{Hildreth}&\multicolumn{2}{c}{Wright}&\multicolumn{2}{c}{Mehrotra}\\
+Example & Problems & median & max. & median & max. & median & max.\\\midrule
+\rows{solvers}\bottomrule\end{tabular}\end{table}
+
+\begin{keyidea}
+In MPC the predicted outputs of neighbouring samples are similar, so their limits are nearly parallel. This structure is unfavourable for coordinate methods and explains why jMPC prefers interior point methods.
+\end{keyidea}
+
+\section{Active-set methods}
+If the active set were known, \cref{thm:kkt} would reduce to one linear system. Active-set methods guess the set, solve the system, and exchange one constraint at a time until all signs are right. They profit
+strongly from a good initial guess, and in MPC the active set changes little between samples. qpOASES \cite{ferreau2014} and DAQP \cite{arnstrom2022} belong to this class. The number of exchanges varies widely, whereas interior point methods need a similar
+number of iterations for almost every problem. The port can call these solvers through CasADi for comparison: \code{ControllerOptions(solver="casadi")}.
+
+\begin{ringkas}
+\item The solution of a strictly convex QP is unique, and the KKT conditions characterise it.
+\item If the unconstrained minimiser is feasible, no solver is needed.
+\item Multipliers are prices of limits. The duality gap measures the distance from the optimum.
+\item Hildreth's method is simple and always converges on strictly feasible problems, but slowly if limits are nearly parallel.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:qp1} Solve $\min\half(z_1^2+z_2^2)-z_1-2z_2$ subject to $z_1+z_2\le1$ with \cref{thm:kkt}.
+\item\label{ex:qp2} Let $H=\begin{bsmallmatrix}2&1\\1&2\end{bsmallmatrix}$, $f=(-3,-3)$ and $z_1\le0.5$. Compare the solution with clipping of the unconstrained minimiser.
+\item\label{ex:qp3} Perform two sweeps of \cref{eq:hildreth} for the problem of \cref{ex:qp1}, with the additional limit $z_2\le0.5$.
+\item\label{ex:qp4} Why is $P$ in \cref{eq:dual} singular if there are more constraints than variables, and why does \cref{thm:hildreth} not mind?
+\end{exercises}

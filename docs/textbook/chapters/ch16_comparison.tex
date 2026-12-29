@@ -1,0 +1,99 @@
+\chapter{Verification and comparison with nonlinear MPC}\label{ch:comparison}
+\begin{objectives}
+\item verify a QP solution with an independent solver;
+\item describe a nonlinear MPC with real-time iterations;
+\item decide with numbers whether a linear controller is sufficient;
+\item find out what a control model does not show.
+\end{objectives}
+
+\section{Nonlinear MPC with acados}
+A nonlinear MPC uses the differential equations themselves as constraints:
+\begin{equation}
+\min_{x_i,u_i,\varepsilon_i}\sum_{i}\ell(x_i,\du_i,\varepsilon_i)\quad\text{s.t.}\quad x_{i+1}=\phi(x_i,u_i),\quad x_0=\hat x(k),\quad\text{limits}.\label{eq:nmpc}
+\end{equation}
+Sequential quadratic programming solves it by repeated linearisation along the present trajectory. Each iteration is a QP like that of \cref{ch:optimisation}, but with matrices that change along the horizon and from sample to sample. The \emph{real-time iteration} \cite{diehl2005} performs only one iteration per
+sample and uses the shifted solution of the last sample as the next point of linearisation. The solution converges while the plant moves.
+
+The software package acados \cite{verschueren2022} generates C code for this scheme. It uses CasADi for derivatives \cite{andersson2019}, HPIPM for the QPs \cite{frison2020} and BLASFEO for linear algebra \cite{frison2018}. The controller of this chapter has the same cost, limits, horizon and sample time as \cref{ch:charging}, with these differences:
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}P{30mm}LL@{}}\toprule
+& Linear MPC (jMPC, pyjmpc) & Nonlinear MPC (acados)\\\midrule
+Model & One linearisation & \cref{eq:cell1,eq:cell2,eq:charger}, four Runge--Kutta steps of order 4 per sample\\
+Variables & 6 moves, 2 slacks & 30 moves, 31 state vectors, 2 slacks per sample\\
+QP & Dense, condensed & Sparse or partially condensed\\
+Estimator & Kalman gain & Charge counting, model for $v_1,v_2$, measured $I,T$, voltage offset\\
+Violation penalised & The largest one & The one of each sample\\\bottomrule
+\end{tabularx}\end{center}
+\textbf{A trap.} acados multiplies the cost of each stage by its time step, 5\,s, but not that of the final stage. Without a correction the two controllers minimise different functions. The option \code{cost_scaling} set to ones restores the sum of \cref{eq:cost}.
+
+\section{Three cross-checks}
+\begin{table}[htbp]\centering\small\caption{Cross-checks between independent programs.}\label{tab:cross}
+\begin{tabularx}{\linewidth}{@{}LP{37mm}P{40mm}@{}}\toprule
+Same problem in & Problems & Difference of the current\\\midrule
+pyjmpc and acados with HPIPM, linear, hard limits & 233, with active limits in 203 & Median $7\times10^{-10}$\,A, largest $10^{-4}$\,A\\
+acados and IPOPT, nonlinear, converged & 2, one at each limit & Largest $5\times10^{-7}$\,A\\
+Charge: integral of the current and SOC & 1 charge & Relative 0.02\,\%\\\bottomrule
+\end{tabularx}\end{table}
+The first check confirms the whole chain of \cref{ch:prediction,ch:optimisation,ch:ip}: prediction matrices, constraints and solver agree with a program that shares no code and does not even eliminate the states. The second one, with the solver IPOPT \cite{waechter2006}, confirms the nonlinear problem.
+
+It also shows the price of the real-time iteration. Started at a constant trajectory near the temperature limit, one iteration gives a first command of 6.52\,A, and the converged value is 5.90\,A. In the closed loop the next sample corrects this. The effect is visible as the short dip of the dashed curve in \cref{fig:mismatch}, where the wrong
+model adds to it.
+
+\section{Linear or nonlinear?}
+\Cref{tab:charging} answers for this application. The charging times differ by 0.04\,min, or 0.1\,\%, in the nominal case, and by 0.13\,min with a wrong model. The limits hold equally well. Three reasons explain this result:
+\begin{enumerate}
+\item The active limit, not the prediction, determines the current. At a limit both controllers must find the current that keeps the output there, and feedback finds it.
+\item Voltage and temperature respond almost linearly to the current within a horizon of 150\,s.
+\item The estimator and the integrators absorb the slow change of the parameters.
+\end{enumerate}
+A bank of linear controllers, linearised at several states of charge and switched without bumps, was tested as a compromise. It charges as fast as the single controller, and it does not pay here either.
+
+The result must not be generalised. A nonlinear model pays off if the optimal trajectory uses the nonlinearity itself, if the plant changes its behaviour within one horizon, or if a limit concerns a variable that depends strongly nonlinearly on the state, such as the potential in the next section.
+
+\section{Computing time}\label{sec:timing}
+\plot{timing}{0.85}{Computing time per sample in the charging simulation. Processor: Intel Xeon, 2.30\,GHz, one thread, GCC 13.}{fig:timing}
+\begin{table}[htbp]\centering\small\caption{Computing time per sample [µs] and iterations of the QP solver.}\label{tab:timing}
+\begin{tabular}{@{}rlrrrrr@{}}\toprule
+$\Np$ & Controller & mean & 99\,\% & max. & iter. mean & iter. max.\\\midrule\rows{study_timing}\bottomrule\end{tabular}\end{table}
+\Cref{fig:timing,tab:timing} compare the implementations. The measurements come from a virtual machine that other programs share, so differences of a few tens of percent mean nothing. The orders of magnitude are clear.
+\begin{itemize}
+\item The linear controller with 6 blocks in C needs 28\,µs on average for $\Np=30$. Doubling the horizon does not double the time, because the number of variables stays the same.
+\item With all moves free, the dense problem grows quickly: 1.1\,ms for $\Np=60$. By \cref{sec:direction}, forming $M\T DM$ costs $n_cn_z^2$, which is cubic in the horizon.
+\item The nonlinear controller needs 0.65\,ms. Its effort grows roughly linearly with the horizon when partial condensing exploits the structure. Its time contains the integration and the derivatives.
+\end{itemize}
+All of these times are far below the sample time of 5\,s. On this computer the choice is not a question of time. On a microcontroller, and with many cells, memory and time may decide in favour of the linear controller: in single precision, its constants and variables need 10.6\,KiB. The largest differences from double precision over one charge were
+0.39\,A, 8\,mV and 0.14\,K, mainly caused by the tolerance of $10^{-4}$.
+
+\section{What the control model does not show}\label{sec:plating}
+The equivalent circuit knows voltage and temperature. The main danger of fast charging, lithium plating, depends on the potential between the negative electrode and the electrolyte. It starts when this potential falls below 0\,V against lithium. The recorded current of the MPC was therefore applied to a physics-based
+model, the Doyle--Fuller--Newman model \cite{doyle1993} in PyBaMM \cite{sulzer2021} with the parameters of \cite{chen2020}, at 25\,°C.
+\plot{plating}{0.95}{The recorded currents in the physics-based model at 25\,°C. The simulation with the fast profile ends at 62\,\% SOC, where this model reaches 4.2\,V.}{fig:plating}
+\begin{center}\small\begin{tabular}{@{}lrr@{}}\toprule
+& Linear MPC, up to 7.73\,A & CC--CV, 3.40\,A\\\midrule
+RMS difference of the voltage & 113\,mV & 36\,mV\\
+Lowest potential of the negative electrode & $-31$\,mV & $+0.5$\,mV\\
+Time below 0\,V & at least 16.7\,min & 0\\
+First crossing & 26\,\% SOC & --\\\bottomrule
+\end{tabular}\end{center}
+The result is clear (\cref{fig:plating}). All limits of the control model are respected, and the physics-based model predicts plating from 26\,\% SOC on. The simulation ends early, because its voltage is higher than that of the circuit and reaches 4.2\,V at 62\,\% SOC. The time below zero is thus a lower bound.
+At the current of the datasheet the potential just stays positive.
+
+Two reservations apply. The physics-based calculation is isothermal at 25\,°C, whereas the cell in the control model heats up to 45\,°C, which reduces plating. And its parameters have uncertainties of their own. The conclusion does not depend on them: a controller protects only what its model contains.
+
+What can be done? One can lower the current limit as a function of SOC, so that the potential in the physics-based model stays positive. In the formulation \cref{eq:chargeocp} this is a time-varying upper limit. Or one can use a reduced physics-based model whose output is the potential itself, and limit it like any other output of
+\cref{ch:optimisation}. The structure of the controller stays the same in both cases.
+
+\begin{keyidea}[Order of questions]
+First ask whether the model contains the variable that has to be limited. Then ask whether the model is accurate enough. Whether the controller should be linear or nonlinear comes last.
+\end{keyidea}
+
+\begin{ringkas}
+\item Independent solvers agree on the linear problem to $10^{-4}$\,A and on the nonlinear one to $10^{-6}$\,A.
+\item In this application, nonlinear MPC charges 0.1\,\% faster than the linear controller and needs more than ten times the computing time.
+\item A circuit model does not show plating. The fast profile of this study would probably damage a real cell.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:co1} With $\Np$ samples, $n$ states and $m$ inputs, estimate the operations of a dense interior point iteration with all moves free and of one that uses the block structure. For which $\Np$ are they equal if $n=6$ and $m=1$?
+\item\label{ex:co2} Let the current limit depend on the SOC. Which part of \cref{eq:constraints} changes? Can the precomputed matrices still be used?
+\item\label{ex:co3} One real-time iteration gives 6.52\,A instead of 5.90\,A. Sketch the temperature in the following samples in the plant and explain why the limit is violated only slightly.
+\end{exercises}

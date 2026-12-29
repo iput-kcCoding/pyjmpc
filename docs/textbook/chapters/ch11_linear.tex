@@ -1,0 +1,118 @@
+\chapter{Linear examples}\label{ch:linear}
+\begin{objectives}
+\item set up controllers for square, non-square and dead-time systems;
+\item read a closed-loop plot: which limit is active, and what does it cost;
+\item recognise a wrong operating point.
+\end{objectives}
+
+This chapter follows the seven sections of \code{Linear_Examples.m}. In the port each example is a function that returns a complete simulation:
+\begin{lstlisting}
+from pyjmpc.examples import EXAMPLES
+
+simulation = EXAMPLES["linear/cessna"]()
+result = simulation.solve()
+\end{lstlisting}
+\Cref{tab:examples} gives an overview of all examples of Part IV. ``Active'' counts the samples in which the unconstrained solution violates a limit and the solver is called.
+\begin{table}[htbp]\centering\small\caption{Size of the examples and effort of the default solver (tolerance $10^{-6}$). $T_s$ is in minutes for the reactor and the columns, otherwise in seconds.}\label{tab:examples}
+\begin{tabular}{@{}lrrrrrrrr@{}}\toprule
+Example & $n$ & $T_s$ & $\Np$ & $n_z$ & $n_c$ & Active & Iter. max. & Failures\\\midrule\rows{examples}\bottomrule\end{tabular}\end{table}
+
+\section{Oscillatory system}
+The first example is that of \cref{ch:intro}. It shows the limit on the change of the input. Two further observations are worth a moment. The horizon of 8 samples is the shortest one that is comfortable: \cref{tab:lqr} shows that 5 samples would destabilise the loop. And the example in jMPC runs once with the MATLAB code and once with the MEX file,
+with the section title ``Compare Simulation Methods''. The results agree to the last printed digit. The compiled code is faster, but the controller is the same.
+
+\section{Two by two system with soft limits}\label{sec:rossiter}
+This model with three states comes from the software of Rossiter's book \cite{rossiter2004}. Its difficulty is an intended mismatch: the model starts at $x_0=(0.1,0,0.1)$ and the plant at zero. The upper limit of both outputs is 1.6, with a slack weight of $10^3$.
+\begin{lstlisting}
+model = plant.with_initial_state([0.1, 0, 0.1])
+constraints = Constraints(outputs=[[-INF, 1.6], [-INF, 1.6]], soft_weights=[1e3, 1e3])
+\end{lstlisting}
+\outputplot{ex_linear_rossiter_mimo}{Two by two system.}{fig:rossiter}
+Both setpoints are reached (\cref{fig:rossiter}). The interaction is visible: the step of output 2 at 35\,s disturbs output 1, and the reverse at 20\,s. Although the plant is unstable with an eigenvalue of 1.56, the horizon of 10 samples suffices. The limit is active in the plan of
+only three samples, which gives this example its two roles in this book: with a tighter limit it shows the effect of the slack weight (\cref{fig:soft}), and its large slack weight leads to the largest condition number in \cref{tab:scaling}.
+
+\section{Aircraft: one input, three outputs}\label{sec:cessna}
+The model is a linearised Cessna aircraft, taken from Maciejowski \cite{maciejowski2002}. The elevator angle is the only input. Pitch, altitude and altitude rate are the outputs. The task is to climb 400\,m with at most 30\,m/s and 0.35\,rad of pitch.
+\begin{lstlisting}
+output_weights=[1, 1, 1]
+constraints=Constraints(inputs=[[-0.2618, 0.2618, 0.5236]],
+                        outputs=[[-0.35, 0.35], [-INF, INF], [-INF, 30]])
+simulation = Simulation(controller, model, 40, setpoint=[0, 400, 0])
+\end{lstlisting}
+\outputplot{ex_linear_cessna}{Climb of the aircraft.}{fig:cessna}
+\Cref{fig:cessna} shows what constraints are good for. The pitch rises to 0.348\,rad, just below its limit, in one second, and the aircraft then climbs with 30\,m/s for eleven seconds, exactly at the limit. Before the target it levels off without overshoot. The controller was given no trajectory. Limits and a distant setpoint were enough.
+
+In the sense of \cref{prop:augmented} this plant is not completely controllable: one input cannot hold three outputs at arbitrary values. The setpoint $(0,400,0)$ is consistent, however. In level flight, the pitch deviation and the altitude rate are zero, and all errors vanish together. With the setpoint $(0.1,400,0)$ a
+permanent error would remain (\cref{ex:lin2}).
+
+The 42 limits come mostly from consecutive predictions of the same output and are nearly parallel. This is the problem on which Hildreth's method fails (\cref{tab:solvers}).
+
+\section{Helicopter: an uncontrolled output}\label{sec:heli}
+A helicopter model on an arm turns about three axes: elevation, rotation and pitch. Two motors drive it. To rotate, it must first pitch, like a real helicopter. The model is documented by \AA kesson \cite{akesson2006}. There are three outputs but only two inputs, so only elevation and rotation have a
+setpoint. The pitch gets the weight 0 and a soft limit of 1.05\,rad.
+\begin{lstlisting}
+output_weights=[5, 5, 0]
+constraints=Constraints(outputs=[[-0.48, 0.48], [-np.pi, np.pi], [-1.05, 1.05]],
+                        soft_weights=[INF, INF, 5])
+options=ControllerOptions(look_ahead=True)
+\end{lstlisting}
+\outputplot{ex_linear_helicopter}{Helicopter with linear plant.}{fig:heli}
+During the two rotations the pitch angle reaches the limit and exceeds it slightly, by up to 0.07\,rad, because the slack weight of 5 is small. The look-ahead reduces the RMS error from 0.60 to 0.25\,rad (\cref{fig:lookahead}), and it also calms the motors: the largest voltage deviation falls from 3.5 to 1.5\,V.
+
+\section{Wood--Berry column: dead time}\label{sec:woodberry}
+The model of Wood and Berry \cite{wood1973} describes a distillation column by four first-order systems with dead time, in minutes:
+\begin{equation}
+\begin{bmatrix}y_1\\y_2\end{bmatrix}=\begin{bmatrix}\dfrac{12.8\,\ee^{-s}}{16.7s+1}&\dfrac{-18.9\,\ee^{-3s}}{21s+1}\\[2mm]\dfrac{6.6\,\ee^{-7s}}{10.9s+1}&\dfrac{-19.4\,\ee^{-3s}}{14.4s+1}\end{bmatrix}\begin{bmatrix}u_1\\u_2\end{bmatrix}.
+\end{equation}
+With $T_s=1\unit{min}$ the discrete model has 14 states: 4 for the dynamics and $7+3$ past inputs (\cref{prop:deadtime}).
+\begin{lstlisting}
+system = TransferFunction([[[12.8], [-18.9]], [[6.6], [-19.4]]],
+                          [[[16.7, 1], [21, 1]], [[10.9, 1], [14.4, 1]]],
+                          delay=[[1, 3], [7, 3]])
+model = system.to_discrete(sample_time=1.0)
+\end{lstlisting}
+\outputplot{ex_linear_wood_berry}{Wood--Berry column with limits slightly above the setpoints.}{fig:woodberry}
+The comment in jMPC says that the horizon must be longer than the dead time. \Cref{fig:wbhorizon} tests this without limits. With $\Np=3$, no move of the plan reaches output 2 at all, since the shortest dead time to it is 3 minutes. The controller ignores output 2, whose integrator remains as a pole at 1.000, and moves only $u_1$. In steady state $y_1=1$ requires $u_1=1/12.8$, so that $y_2=6.6/12.8=0.516$. That this is close to the
+setpoint of 0.5 is a coincidence of the numbers. With any other setpoint for $y_2$ the error would be obvious.
+\plot{wood_berry_horizon}{0.9}{Wood--Berry column without limits. A horizon of 3 samples is not longer than the dead time.}{fig:wbhorizon}
+
+The example contains one sample in which the solver reports $-4$, the only failure among all examples. It is a false alarm of the kind described in \cref{sec:stop}. The problem has feasible points, and the same solver solves it when it starts cold. The warm start from the previous sample lets the residual measure rise twice in a row, and the rule stops the solver. The controller applies the clipped last iterate, and at the next sample everything is normal.
+
+\section{Four tanks: a lesson about operating points}\label{sec:tanklinear}
+The quadruple tank is a classical laboratory plant \cite{johansson2000}. Pump 1 fills the lower left and the upper right tank, pump 2 the other two, and the upper tanks drain into the lower ones. The levels of the lower tanks are controlled. The upper levels are not measured, but they are limited to 10\,cm.
+
+In this example the discrete model carries the operating point $u_0=(7,7)\unit V$, $x_0\approx(15,15,6.2,6.1)\unit{cm}$, whereas the plant is the same linear system \emph{without} an operating point. \Cref{fig:tankop} shows the consequence.
+\plot{tank_operating_point}{1}{Linear tanks. Orange: the example of jMPC. Blue: the same example without the operating point in the model.}{fig:tankop}
+The lower levels stop at 13.2\,cm instead of 15 and later 20\,cm. The solver works in all 250 samples and never fails. What limits the plant? The \emph{predicted} level 3 sits at its limit of 10\,cm, while the true level is 5.4\,cm. The model expects 6.2\,cm at 7\,V, the plant contains 0\,cm at 0\,V, and the difference is an initial
+error of the unmeasured outputs. By \cref{thm:drift} it never decays. The measured outputs are not affected, since their predictions are replaced at every sample.
+
+The original gives exactly the same numbers when it runs in Octave, so this is a property of the example and not of the port. If the operating point is removed, model and plant describe the same system, and the levels follow the setpoints (blue lines). At 600\,s one more limit appears: with setpoints of 20 and 15\,cm, level 3 of the plant
+really needs more than 10\,cm. The final error of 0.8\,cm is the best compromise under this limit.
+\begin{keyidea}[A diagnosis in three questions]
+If an output does not reach its setpoint: Is a limit active? Is it active in the plant or only in the prediction? If only in the prediction, is this output measured? The three answers identify an operating point error, a wrong initial state or an unreachable setpoint.
+\end{keyidea}
+
+\section{Quadrotor: a long horizon with few moves}\label{sec:quad}
+The quadrotor with fixed yaw consists of three nearly independent chains: two horizontal axes with position, speed, angle and angular rate, and the height. The model is discrete with $T_s=25\unit{ms}$. jMPC refers to the thesis of Bouffard; a related paper of the same group is \cite{bouffard2012}. Positions and
+height have setpoints, the angles are free.
+\begin{lstlisting}
+prediction_horizon=30, control_horizon=[5, 5, 20]
+output_weights=[5, 0, 5, 0, 5]
+\end{lstlisting}
+Three blocks instead of 30 moves reduce the number of variables from 90 to 9. The horizon still covers 0.75\,s.
+\outputplot{ex_linear_quadcopter}{Quadrotor.}{fig:quad}
+No limit is ever active, and the controller is linear all the time. The height oscillates more than the positions, with an overshoot of about a quarter of the step. The rows of \cref{tab:poles} explain it: the largest pole magnitude of the loop is 0.985, a time constant of 1.7\,s, more than twice the horizon.
+
+\begin{ringkas}
+\item Limits together with a distant setpoint can replace a planned trajectory.
+\item An output without setpoint can still have limits.
+\item The horizon must exceed the dead time by far, not just barely.
+\item An error in an unmeasured output does not decay and can hold a limit active that the plant does not reach.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:lin1} Increase the slack weight of the pitch angle in \cref{sec:heli} to 100. How do pitch, rotation and iterations change?
+\item\label{ex:lin2} Give the aircraft the setpoint $(0.1,400,0)$. Predict qualitatively what happens before you simulate.
+\item\label{ex:lin3} For which steady levels $(h_1,h_2)$ of the linear tanks is $h_3\le10\unit{cm}$? Express the condition by the two pump voltages first.
+\item\label{ex:lin4} Extend the horizon of the quadrotor to 60 samples with the blocks \code{[5, 10, 45]}. What happens to the overshoot of the height and to the largest pole?
+\end{exercises}
