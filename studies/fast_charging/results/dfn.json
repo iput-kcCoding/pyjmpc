@@ -1,0 +1,19 @@
+{
+ "PyBaMM": "26.12.1.0",
+ "Results": {
+  "nominal/Linear MPC": {
+   "RMS voltage difference [mV]": 112.78062962323165,
+   "Largest voltage difference [mV]": 156.50183991475953,
+   "Lowest anode potential [mV]": -31.1778560624568,
+   "Time below 0 V [min]": 16.666666666666668,
+   "SOC at the first crossing": 0.26250963525010657
+  },
+  "nominal/CC-CV 3.40 A (datasheet)": {
+   "RMS voltage difference [mV]": 35.969340735408885,
+   "Largest voltage difference [mV]": 51.32207186210769,
+   "Lowest anode potential [mV]": 0.4872790838854604,
+   "Time below 0 V [min]": 0.0,
+   "SOC at the first crossing": null
+  }
+ }
+}

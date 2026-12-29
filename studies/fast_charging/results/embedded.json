@@ -1,0 +1,16 @@
+{
+ "Processor": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+ "Python": "3.13.18",
+ "Results": {
+  "Memory": {
+   "Constants [byte]": 7344,
+   "Static variables [byte]": 3560,
+   "Total [byte]": 10904
+  },
+  "Largest difference": {
+   "Current [A]": 0.39020362244615114,
+   "Voltage [V]": 0.00817133186392871,
+   "Temperature [K]": 0.14216372598303906
+  }
+ }
+}
