@@ -79,7 +79,8 @@ def generate_code(
         A simulation and its result. If given, a test programme that replays the
         measurements and a processor in the loop programme are added.
     test_threshold : float, optional
-        Largest accepted difference between the recorded and the computed input.
+        Largest accepted difference between the recorded and the computed input. Default
+        is 1e-6 in double precision, and 2 % of the largest input in single precision.
 
     Returns
     -------
@@ -101,7 +102,8 @@ def generate_code(
     targets = "libmpc.a"
     if result is not None and simulation is not None:
         if test_threshold is None:
-            test_threshold = 1e-6 if precision == "double" else 5e-3
+            largest = np.abs(result.u[:, controller.model.manipulated_inputs]).max()
+            test_threshold = 1e-6 if precision == "double" else 0.02 * largest
         files["mpc_test_data.h"] = _test_data(simulation, result, test_threshold)
         files["main_test.c"] = read_template("main_test.c")
         files["main_pil.c"] = read_template("main_pil.c")

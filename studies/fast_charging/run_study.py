@@ -71,10 +71,10 @@ def charge(controller, plant, setup, minutes=60, reference=None, noise=None):
 def constant_current_limit(plant, reference, setup, limit=45.0):
     """Largest constant current whose CC-CV charge respects the temperature limit."""
     low, high = 1.0, setup.current_limit
-    for _ in range(12):
+    for _ in range(9):
         current = (low + high) / 2
         charger = ConstantCurrentConstantVoltage(reference, current)
-        figures = charge(charger, plant, setup, reference=reference)[2]
+        figures = charge(charger, plant, setup, 45, reference)[2]
         if figures["Largest temperature [degC]"] <= limit:
             low = current
         else:
