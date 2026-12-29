@@ -1,0 +1,58 @@
+% Manual of pyjmpc. Compile with: latexmk -pdf pyjmpc-manual.tex
+\documentclass[10pt,twoside,openany]{report}
+\newcommand{\manualtitle}{pyjmpc Manual}
+\newcommand{\manualrelease}{0.1.0}
+\newcommand{\manualauthor}{Iput}
+\newcommand{\manualdate}{December 29, 2026}
+\input{preamble}
+\makeatletter
+\newcommand{\tablerows}[1]{\@@input tables/#1 }
+\makeatother
+\newcommand{\example}[1]{\lstinputlisting[style=py]{examples/#1}}
+
+\begin{document}
+\pagenumbering{roman}
+\begin{titlepage}
+  \sffamily\raggedleft
+  \rule{\textwidth}{1pt}\par\vspace{1.2cm}
+  {\Huge\bfseries \manualtitle\par}\vspace{0.4cm}
+  {\Large\bfseries Model predictive control in Python and jMPC on Linux\par}\vspace{0.4cm}
+  {\LARGE\bfseries\itshape Release \manualrelease\par}
+  \vspace{1.6cm}
+  \begin{center}
+    \screenshot[0.86\textwidth]{overview.png}
+  \end{center}
+  \vspace{1.6cm}
+  {\LARGE\bfseries \manualauthor\par}\vspace{0.3cm}
+  {\large Based on the jMPC Toolbox by Jonathan Currie\par}
+  \vfill
+  {\large\bfseries \manualdate\par}
+\end{titlepage}
+\pagestyle{plain}
+{\setlength{\parskip}{0pt}\tableofcontents
+\clearpage
+\listoffigures}
+\clearpage
+\pagestyle{fancy}
+\pagenumbering{arabic}
+
+\input{chapters/01_user_guide}
+\input{chapters/02_controllers}
+\input{chapters/03_simulation}
+\input{chapters/04_embedded}
+\input{chapters/05_jmpc}
+\input{chapters/06_validation}
+\chapter{API documentation}
+\label{ch:api}
+This chapter lists the public classes and functions. It is generated from the docstrings
+of release \manualrelease{} by \code{tools/make\_api.py}. All indices of inputs, outputs
+and states start at zero.
+\input{chapters/07_api_generated}
+\appendix
+\input{chapters/08_appendix}
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Index}
+\printindex
+\end{document}

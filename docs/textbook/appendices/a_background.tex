@@ -1,0 +1,62 @@
+\chapter{Mathematical background}\label{app:background}
+\section{Matrix exponential}
+For a square matrix, $\ee^{At}=\sum_{j\ge0}(At)^j/j!$ converges for all $t$. Differentiating term by term gives $\frac{\dd}{\dd t}\ee^{At}=A\ee^{At}=\ee^{At}A$.
+\begin{lemma}[Variation of constants]
+The solution of $\dot x=Ax+b(t)$ is $x(t)=\ee^{At}x(0)+\int_0^t\ee^{A(t-s)}b(s)\dd s$.
+\end{lemma}
+\begin{proof}
+$\frac{\dd}{\dd s}\bigl(\ee^{-As}x(s)\bigr)=\ee^{-As}(\dot x-Ax)=\ee^{-As}b(s)$. Integrate from 0 to $t$ and multiply by $\ee^{At}$, which commutes with $A$.
+\end{proof}
+
+\section{Block matrices}
+\begin{lemma}[Schur complement]\label{lem:schur}
+Let $A$ be invertible. Then
+\[
+\begin{bmatrix}A&B\\C&D\end{bmatrix}=\begin{bmatrix}I&0\\CA^{-1}&I\end{bmatrix}\begin{bmatrix}A&0\\0&D-CA^{-1}B\end{bmatrix}\begin{bmatrix}I&A^{-1}B\\0&I\end{bmatrix},
+\]
+so the rank of the matrix is $\rank A+\rank(D-CA^{-1}B)$.
+\end{lemma}
+\begin{proof}
+Multiply. The outer factors are invertible and do not change the rank.
+\end{proof}
+\begin{lemma}[Matrix inversion lemma]
+If the inverses exist, $(A+BDC)^{-1}=A^{-1}-A^{-1}B(D^{-1}+CA^{-1}B)^{-1}CA^{-1}$.
+\end{lemma}
+\begin{proof}
+Let $S=D^{-1}+CA^{-1}B$. Multiplying the right-hand side by $A+BDC$ from the left gives $I+BDCA^{-1}-B\,(I+DCA^{-1}B)\,S^{-1}CA^{-1}$. Since $I+DCA^{-1}B=DS$, the last two terms cancel.
+\end{proof}
+
+\section{Controllability and observability}
+\begin{definition}
+$(A,B)$ is \emph{stabilisable} if a matrix $K$ exists for which all eigenvalues of $A-BK$ lie inside the unit circle. $(C,A)$ is \emph{detectable} if $(A\T,C\T)$ is stabilisable.
+\end{definition}
+\begin{lemma}[Hautus test]
+$(A,B)$ is stabilisable if and only if $[A-\lambda I\ \ B]$ has full row rank for all complex $\lambda$ with $\abs\lambda\ge1$.
+\end{lemma}
+This standard result is used without proof; one direction is short. If the rank is deficient, a row vector $w\ne0$ satisfies $wA=\lambda w$ and $wB=0$. Then $w(A-BK)=\lambda w$ for every $K$, and the eigenvalue $\lambda$ cannot be moved.
+
+\section{Convexity}
+A set is convex if it contains the segment between any two of its points. A function is convex if its graph lies below each of its chords. The set $\{z:Mz\le b\}$ is convex, because $M(\theta z_1+(1-\theta)z_2)\le\theta b+(1-\theta)b$.
+\begin{lemma}
+Let $q(z)=\half z\T Hz+f\T z$ with $H$ positive definite. Then $q$ is strictly convex, and $q(\bar z)\ge q(z)+(Hz+f)\T(\bar z-z)$.
+\end{lemma}
+\begin{proof}
+Expansion gives $q(\bar z)=q(z)+(Hz+f)\T(\bar z-z)+\half(\bar z-z)\T H(\bar z-z)$, and the last term is positive for $\bar z\ne z$. Applying the inequality at $z=\theta z_1+(1-\theta)z_2$ for both end points and adding with the weights $\theta$ and $1-\theta$ gives strict convexity.
+\end{proof}
+
+\section{Farkas' lemma}
+\begin{lemma}[Farkas]\label{lem:farkas}
+Let $G\in\R^{r\times n}$ and $g\in\R^n$. Either $g=G\T\lambda$ for some $\lambda\ge0$, or a vector $d$ with $Gd\le0$ and $g\T d>0$ exists, but not both.
+\end{lemma}
+\begin{proof}
+\emph{Not both.} $g\T d=\lambda\T Gd\le0$ contradicts $g\T d>0$.
+\emph{One of them.} The cone $\mathcal K=\{G\T\lambda:\lambda\ge0\}$ is convex. It is also closed: by Carathéodory's argument, each of its points is a combination of linearly independent rows of $G$, so $\mathcal K$ is a finite union of cones that are images of $\{\lambda\ge0\}$ under injective linear maps, and these are closed.
+
+Suppose $g\notin\mathcal K$. Let $k$ be the point of $\mathcal K$ that is closest to $g$, and $d=g-k\ne0$. The distance along the ray $\{\theta k:\theta\ge0\}\subset\mathcal K$ is smallest at $\theta=1$, hence $d\T k=0$. For each row $G_i$, the point $k+\theta G_i\T$ belongs to $\mathcal K$ for $\theta\ge0$. That it is not closer to $g$ requires $G_id\le0$. Finally,
+$g\T d=(d+k)\T d=\norm d^2>0$.
+\end{proof}
+The proof of \cref{thm:kkt} uses it with $G=M_a$ and $g=-(Hz+f)$. No direction with $M_ad\le0$ and $g\T d>0$ exists, therefore $g=M_a\T\lambda_a$ with $\lambda_a\ge0$.
+
+\section{Condition number and rounding}
+For a symmetric positive definite matrix, $\cond(H)$ is the ratio of the largest and the smallest eigenvalue. It describes how strongly errors of the data affect the solution of $Hz=-f$: relative errors are amplified by at most about this factor. Numbers in double precision carry a relative error of
+$1.1\times10^{-16}$, and in single precision of $6\times10^{-8}$. A rule of thumb follows: with $\cond(H)=10^c$, about $c$ of the 16 or 7 decimal digits are lost.

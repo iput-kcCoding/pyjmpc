@@ -1,0 +1,130 @@
+\chapter{jMPC on Linux, and the way to Python}
+\label{ch:jmpc}
+
+\section{jMPC on Linux}
+\label{sec:linux}
+
+The archive \code{jMPC-linux.zip} contains jMPC 3.22 (upstream commit \code{756b9db}) with the
+changes for Linux. The algorithms are unchanged, and the Windows part of the code is kept.
+
+\subsection{Installation in MATLAB}
+
+\begin{enumerate}
+  \item Install a C compiler that your release supports. Check it with \code{mex -setup C}.
+  \item Extract the archive and start MATLAB in the folder \code{jMPC}.
+  \item Run the installer. It adds the paths, compiles missing MEX files and starts a self test.
+\end{enumerate}
+\begin{lstlisting}[language=Matlab]
+jMPC_Install
+\end{lstlisting}
+
+If the linker does not find \code{libut}, compile with the additional option
+\code{-DJMPC\_NO\_LIBUT}. The only consequence is that \key{Ctrl+C} no longer stops a long
+simulation.
+
+\subsection{Installation in GNU Octave}
+
+\begin{lstlisting}[style=sh]
+sudo apt install octave octave-control octave-dev
+\end{lstlisting}
+\begin{lstlisting}[language=Matlab]
+addpath(genpath(pwd)); pkg load control
+jMPC_Mex_Install('all')
+jMPC_Linux_Test
+\end{lstlisting}
+
+Octave runs the controllers, the simulations, the MEX files and \code{embed}. It has neither
+Simulink nor the graphical interface \code{jGUI}, and its \code{control} package does not support
+transfer functions with dead time.
+
+\subsection{Changes}
+
+\begin{manualtable}{P{0.27\textwidth}L}{Changes to the original code.}{tab:changes}
+\thead Area & \sffamily Change \\ \midrule
+Timer, aligned memory, interruption & Moved to \code{jmpc\_platform.h}, with a version for Windows and one for POSIX systems \\
+Global variables & Made local to their files. \code{y0} had the same name as a function of the C library, which caused a crash \\
+\code{djacobi.c} & Contains its own numerical derivative. The Intel library is optional \\
+Installer & Handles both path separators and the file extension \code{mexa64}, and compiles from source \\
+\code{embed} & Names of files are case-sensitive, missing header added, benchmark for POSIX systems \\
+\code{jMPCEmbed.c} & Correction: with a measured disturbance before a controlled input, the wrong operating point was read \\
+Octave & Replacements for \code{fields}, \code{hasdelay} and the event-based search of the steady state \\
+\end{manualtable}
+
+\subsection{What still has to be tested in MATLAB}
+\label{sec:matlabtest}
+
+No MATLAB licence was available for this work. All tests were made with Octave 8.4 and, for the
+S-Function, with a small replacement of the Simulink headers. Please test the following items in
+MATLAB on Linux:
+
+\begin{enumerate}
+  \item \code{jMPC\_Install} and \code{jMPC\_Install\_Test}.
+  \item \code{jMPC\_Mex\_Install('simulink')}, and the models in the folder \code{Simulink}.
+  \item \code{jGUI}, whose layout and fonts may differ.
+  \item Processor in the loop with a serial port such as \code{/dev/ttyACM0}.
+\end{enumerate}
+
+\section{From jMPC to pyjmpc}
+\label{sec:dictionary}
+
+\begin{manualtable}{P{0.36\textwidth}L}{Dictionary.}{tab:dictionary}
+\thead jMPC (MATLAB) & \sffamily pyjmpc (Python) \\ \midrule
+\code{jSS(A,B,C,D,Ts)} & \code{StateSpace(A, B, C, D, sample\_time)} \\
+\code{c2d(jSS(Gs),Ts)}, \code{ss(tf(...))} & \code{TransferFunction(num, den, delay).to\_discrete(Ts)} \\
+\code{SetMeasuredDist(M,1)} & \code{model.with\_measured\_disturbances([0])} \\
+\code{SetUnmeasuredOut(M,[3 4])} & \code{model.with\_unmeasured\_outputs([2, 3])} \\
+\code{jNL(@fun,C,param)} & \code{NonlinearModel(fun, C, parameters)} \\
+\code{linearize(Plant,u0)} & \code{plant.linearise(u\_op)} \\
+\code{Model.x0 = x0} & \code{model.with\_initial\_state(x0)} \\
+\code{con.u}, \code{con.y}, \code{con.slack} & \code{Constraints(inputs, outputs, soft\_weights)} \\
+\code{dlqe}, \code{jMPC.calcKalman} & \code{model.kalman\_gain(Q, R)} \\
+\code{jMPCset('LookAhead',1)} & \code{ControllerOptions(look\_ahead=True)} \\
+\code{jMPC(Model,Np,Nc,uwt,ywt,con,K,opts)} & \code{ModelPredictiveController(...)} with the same order \\
+\code{jSIM(MPC,Plant,T,setp,udist,mdist,ydist)} & \code{Simulation(...)} with the same order \\
+\code{sim(MPC,simopts,'Matlab')} & \code{simulation.solve()} \\
+\code{sim(MPC,simopts,'Mex')} & \code{simulation.solve("compiled")} \\
+\code{sim(MPC,simopts,'Simulink')} & \code{closed\_loop\_diagram(simulation).run(n)} \\
+\code{plot(MPC,simresult,'detail')} & \code{plot\_result(controller, result, detail=True)} \\
+\code{compare} & \code{compare\_results} \\
+\code{embed(MPC,simresult,opts)} & \code{generate\_code}, \code{verify\_code} \\
+\code{jGUI} & \code{pyjmpc-gui} \\
+\end{manualtable}
+
+\subsection{Differences}
+
+\begin{itemize}
+  \item \textbf{Indices start at zero.} Output 1 of jMPC is output 0 here, also in ranges.
+  \item \textbf{Soft limits.} Hard outputs have the weight \code{np.inf} instead of an empty
+    cell.
+  \item \textbf{Direct feedthrough.} jMPC rejects a transfer function whose output reacts
+    immediately. Here, \code{to\_discrete} turns the previous input into a state.
+  \item \textbf{Single precision} is an option of the controller, not a separate engine.
+  \item \textbf{Nonlinear MPC.} The class of jMPC for nonlinear MPC is disabled in release 3.22
+    and was not ported.
+  \item Two inaccuracies of jMPC are corrected: the predicted state now uses the input after it
+    was clipped to its limits, and the estimator accepts unmeasured outputs at any position.
+\end{itemize}
+
+\subsection{A complete example}
+
+The first example of jMPC in both languages:
+
+\begin{lstlisting}[language=Matlab]
+Ts = 0.1; Gs = tf(2,[0.7 0.2 1]);
+Plant = c2d(jSS(Gs),Ts); Model = Plant;
+Np = 8; Nc = [4 2 2]; uwt = 0.5; ywt = 0.5;
+con.u = [-Inf Inf 0.2]; con.y = [-Inf 2];
+Kest = dlqe(Model);
+MPC1 = jMPC(Model,Np,Nc,uwt,ywt,con,Kest);
+simopts = jSIM(MPC1,Plant,200,ones(200,1));
+simresult = sim(MPC1,simopts,'Matlab');
+\end{lstlisting}
+
+\begin{lstlisting}[style=py]
+model = TransferFunction([2], [0.7, 0.2, 1]).to_discrete(0.1)
+limits = Constraints(inputs=[[-np.inf, np.inf, 0.2]], outputs=[[-np.inf, 2]])
+controller = ModelPredictiveController(
+    model, 8, [4, 2, 2], [0.5], [0.5], limits, model.kalman_gain()
+)
+result = Simulation(controller, model, 200, 1.0).solve()
+\end{lstlisting}

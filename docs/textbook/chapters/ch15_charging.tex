@@ -1,0 +1,135 @@
+\chapter{Fast charging as a control problem}\label{ch:charging}
+\begin{objectives}
+\item derive a control model of a lithium-ion cell with its electrical and thermal states;
+\item formulate fast charging as an MPC problem without a precomputed current profile;
+\item judge the closed loop against constant-current constant-voltage charging.
+\end{objectives}
+
+\section{Why MPC for charging?}
+Charging should be fast, and it should not damage the cell. A higher current shortens the time, but it raises the voltage and the temperature, and it can deposit metallic lithium on the negative electrode \cite{tomaszewska2019}. The usual method, constant current followed by constant voltage (CC--CV), respects
+the voltage limit by construction and the temperature only if the current was chosen carefully in advance. MPC works with both limits directly and finds the current itself.
+
+This chapter applies the linear controller of jMPC to one cylindrical cell of type LG M50 (21700, about 5\,A\,h). It is a study of the method. The current limit is far above the value that the manufacturer permits.
+\begin{caution}[Do not charge a real cell in this way]
+The study permits 1.5C, or 7.73\,A, so that all limits become active. The datasheet of the cell permits 0.7C. \Cref{sec:plating} shows that the electrochemical model predicts lithium plating at this current. Several thermal parameters are assumptions.
+\end{caution}
+
+\section{Model of the cell}\label{sec:cellmodel}
+In this part the current $I$ is \emph{positive on charge}.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=11mm,y=9mm,font=\small,thick]
+\draw (0,0) -- (0,.7) (0,1.3) -- (0,2) -- (.8,2);
+\draw (0,1) circle (.3) node[left=4mm] {$U(z)$};
+\draw (.8,1.85) rectangle (1.8,2.15); \node at (1.3,2.5) {$R_0$};
+\draw (1.8,2)--(2.3,2);
+\foreach \x/\n in {2.3/1,4.6/2}{
+\draw (\x,2)--(\x,2.35)--(\x+.4,2.35) (\x+1.4,2.35)--(\x+1.8,2.35)--(\x+1.8,2);
+\draw (\x+.4,2.2) rectangle (\x+1.4,2.5); \node at (\x+.9,2.85) {$R_\n$};
+\draw (\x,2)--(\x,1.5)--(\x+.85,1.5) (\x+.95,1.5)--(\x+1.8,1.5)--(\x+1.8,2);
+\draw (\x+.85,1.3)--(\x+.85,1.7) (\x+.95,1.3)--(\x+.95,1.7); \node at (\x+.9,.95) {$C_\n$};}
+\draw (4.1,2)--(4.6,2) (6.4,2)--(7.4,2); \draw (0,0)--(7.4,0);
+\fill (7.4,2) circle (1.5pt) (7.4,0) circle (1.5pt);
+\draw[-{Stealth},cA] (7.3,2.25)--(6.7,2.25) node[midway,above]{$I$};
+\draw[-{Stealth},mute] (7.6,.15)--(7.6,1.85) node[midway,right]{$V$};
+\end{tikzpicture}
+\caption{Equivalent circuit of the cell. The arrow of $I$ points into the cell.}\label{fig:circuit}\end{figure}
+The equivalent circuit of \cref{fig:circuit} has the open-circuit voltage $U$, a series resistance and two RC pairs. With the state of charge $z$, the relaxation voltages $v_1,v_2$ and one temperature $T$,
+\begin{align}
+\dot z&=\frac{I}{Q_{\mathrm{nom}}},&
+\dot v_j&=\frac{I}{C_j}-\frac{v_j}{R_jC_j},\quad j=1,2,\label{eq:cell1}\\
+mc_p\dot T&=R_0I^2+\frac{v_1^2}{R_1}+\frac{v_2^2}{R_2}-h(T-T_{\mathrm{amb}}),&V&=U(z)+R_0I+v_1+v_2.\label{eq:cell2}
+\end{align}
+The heat is what the resistances dissipate. The complete energy balance contains further terms, above all the reversible heat \cite{bernardi1985}, which is neglected. All resistances fall with temperature by the factor $\exp\bigl(\frac{E_a}{R_g}(\frac1T-\frac1{T_{\mathrm{ref}}})\bigr)$.
+
+\textbf{The feedthrough.} $V$ contains $R_0I$ and depends directly on the current. jMPC does not accept this (\cref{ch:models}). A real charger needs a moment to follow its command $u$, so the current becomes the fifth state,
+\begin{equation}
+\dot I=\frac{u-I}{\tau_c},\qquad\tau_c=2\unit s.\label{eq:charger}
+\end{equation}
+
+\textbf{Parameters.} The circuit parameters were identified from simulations with the parameter set of Chen et al. \cite{chen2020} in PyBaMM \cite{sulzer2021} and depend on the state of charge (\cref{fig:cell}). The mass is 68\,g. The heat capacity (900\,J\,kg$^{-1}$\,K$^{-1}$), the cooling ($h=0.06\unit{W/K}$) and the activation energy
+(20\,kJ/mol) are assumptions. They determine the temperature, and thus a large part of the charging time. For a statement about a real pack they have to be measured.
+\plot{cell}{1}{Parameters of the cell model. The slope of the open-circuit voltage is the gain from charge to voltage. The dashed line marks the point of linearisation.}{fig:cell}
+
+\section{Formulation}
+The controller receives three outputs: current, voltage and temperature. Only the current has a setpoint, and this setpoint is its own upper limit. With the notation of \cref{ch:optimisation},
+\begin{equation}
+\begin{aligned}
+\min\ &\sum_{i=1}^{\Np}\bigl(I(k+i)-I_{\max}\bigr)^2+\sum_j\du(k+s_j)^2+\text{penalties for }\varepsilon_V,\varepsilon_T\\
+\text{s.t. }&0\le u\le I_{\max},\quad\abs{\du}\le2\unit A,\quad V\le4.2\unit V+\varepsilon_V,\quad T\le45\unit{^\circ C}+\varepsilon_T.
+\end{aligned}\label{eq:chargeocp}
+\end{equation}
+The setpoint is unreachable most of the time, on purpose. The controller approaches it until a limit prevents it, and the sequence of phases, constant current, constant temperature, constant voltage, results from the optimisation. No phase is programmed.
+\begin{center}\small\begin{tabular}{@{}ll@{\qquad}ll@{}}\toprule
+Sample time & 5\,s & Weights of current and move & 1, 1\\
+Horizon & 30 samples, 150\,s & Slack weight, voltage & $10^5$\\
+Moves & blocks $1,1,2,4,8,14$ & Slack weight, temperature & $10^3$\\
+Solver & Wright, tolerance $10^{-6}$ & Slack variables & normalised\\\bottomrule
+\end{tabular}\end{center}
+\begin{lstlisting}
+from pyjmpc import Simulation
+from pyjmpc.battery import ChargingModel, ChargingSetup, charging_controller
+
+cell, setup = ChargingModel(), ChargingSetup()
+controller = charging_controller(cell, soc=0.5, setup=setup, initial_soc=0.1)
+result = Simulation(controller, cell.plant(0.1), 480, [setup.current_limit]).solve()
+\end{lstlisting}
+
+\subsection{Linearisation without an equilibrium}
+During charging no equilibrium exists, because $z$ grows and $T$ rises. The model is linearised at a representative point of the trajectory, $I=4\unit A$, $T=35\unit{^\circ C}$, $z=0.5$, with $f(x_0,u_0)=f_0\ne0$. The discrete model then lacks the constant $B_ff_0$.
+\begin{proposition}
+The incremental model of an affine system $x(k+1)=Ax(k)+Bu(k)+c$ is \cref{eq:augmented}, independent of the constant $c$.
+\end{proposition}
+\begin{proof}
+The constant cancels in the difference of two consecutive state equations.
+\end{proof}
+The drift is contained in the increment $\dx$, which the estimator determines from the measurements. This property makes the incremental model attractive for processes that never come to rest.
+
+\subsection{Two practical details}
+\textbf{Initial state.} At 10\,\% SOC, the linearised voltage differs from the true one, because $U(z)$ is curved. If the model starts with the true $z$, the first measurement shows a jump, and the estimator takes it for a fast change of the voltage. The controller then stayed at zero current for at least a minute, and the charge took 1.4\,min longer. The remedy is to choose the
+initial $z$ of the \emph{linear} model so that its voltage agrees with the cell.
+
+\textbf{Conditioning.} The slack weight of $10^5$ gives $\cond(H)=2.5\times10^6$. With normalised slacks it is 110 (\cref{tab:scaling}). Mehrotra's method, with its original test for infeasibility, stopped at 8 samples of this example. Wright's method solves all of them. Both settings deviate from the defaults of jMPC.
+
+\section{Results}
+\plot{charging_nominal}{1}{Charging from 10 to 80\,\% SOC, plant equal to the model of the controller. Dotted: limits.}{fig:nominal}
+\begin{table}[htbp]\centering\small\caption{Charging from 10 to 80\,\% SOC. Largest voltage and temperature up to 90\,\% SOC. Second block: resistance 20\,\% higher and cooling 17\,\% lower than the controllers assume.}\label{tab:charging}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Controller & Time [min] & Voltage [V] & Temperature [°C] & Failures\\\midrule\rows{study_nominal}\midrule\rows{study_mismatch}\bottomrule\end{tabular}\end{table}
+The linear MPC charges with the largest current for 13 minutes (\cref{fig:nominal}). Then the temperature approaches its limit, and the current falls to about 6\,A, which keeps the cell at 45\,°C. Near the end the voltage limit takes over.
+
+\smallskip
+\textbf{A check by hand.} For constant temperature, the heat balance \cref{eq:cell2} gives $I=\sqrt{h(T-T_{\mathrm{amb}})/R_{\mathrm{tot}}}$. At 45\,°C the resistances are 0.60 times their values at 25\,°C, so that $R_{\mathrm{tot}}\approx0.60\cdot54\unit{m\Omega}=32\unit{m\Omega}$, and $I=\sqrt{0.06\cdot20/0.032}=6.1\unit A$. The
+simulation shows about 5.9 to 6.5\,A in this phase.
+
+\textbf{Comparison with CC--CV.} For a fair comparison, the constant current was chosen as large as the temperature limit permits on this cell, 6.48\,A. This profile takes 33.8\,min, the MPC 32.0. The gain of 1.8\,min (5\,\%) is modest. The advantage lies elsewhere. The value 6.48\,A can only be found if the thermal behaviour
+is known exactly.
+
+\textbf{With a wrong model.} \Cref{fig:mismatch} shows a cell with a higher resistance and weaker cooling, for example an aged one. The CC--CV profile, tuned for the new cell, heats it to 49.7\,°C. The MPC measures the temperature and reduces the current. The charge takes 37.5\,min, and the limit holds. No parameter of the
+controller was changed.
+\plot{charging_mismatch}{1}{The same controllers with a cell of higher resistance and weaker cooling.}{fig:mismatch}
+\begin{keyidea}
+The benefit of MPC in this study is not primarily speed. It is that the limits hold for a cell that differs from the model.
+\end{keyidea}
+
+\section{Sensitivity}
+\begin{table}[htbp]\centering\small\caption{Linear MPC with other settings. Upper part: nominal plant. Lower part: plant with mismatch. Time in minutes.}\label{tab:sens}
+\begin{tabular}[t]{@{}lrrrr@{}}\toprule
+Nominal & Time & $V$ [V] & $T$ [°C] & Fail.\\\midrule\rows{study_sensitivity}\bottomrule\end{tabular}\\[2mm]
+\begin{tabular}[t]{@{}lrrrr@{}}\toprule
+Mismatch & Time & $V$ [V] & $T$ [°C] & Fail.\\\midrule\rows{study_sensitivity_mismatch}\bottomrule\end{tabular}\end{table}
+\Cref{tab:sens} varies the sample time by a factor of ten, the horizon, the point of linearisation, and adds noise. The time changes by 2\,\%, and the limits hold to within 5\,mV and 0.01\,K. A long horizon is not needed here: the limits act through slow, stable dynamics, and the controller corrects itself at each sample.
+
+\textbf{Where the linear model ends.} Above about 98\,\% SOC the open-circuit voltage becomes steep, and its slope differs from the model by a multiple. The linear controller then oscillates. All results here stop at 90\,\% SOC. A practical charger ends the constant-voltage phase with a simple rule for the current.
+
+\begin{ringkas}
+\item An unreachable setpoint with limits leads to time-efficient charging without a prescribed profile.
+\item The incremental model tolerates a drift, so no equilibrium is needed for the linearisation.
+\item The advantage over a well-tuned CC--CV profile is small in the nominal case and decisive if the cell differs from the model.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:ch1} Repeat the check by hand for the cell with mismatch and compare the current with \cref{fig:mismatch}.
+\item\label{ex:ch2} The charge between 10 and 80\,\% SOC is 3.6\,A\,h. What is the shortest time with 7.73\,A? Which part of the 32 minutes is due to the limits?
+\item\label{ex:ch3} Replace the setpoint of the current by the setpoint $z=0.8$ for the state of charge. Which properties of the closed loop change?
+\item\label{ex:ch4} Set the ambient temperature to 5\,°C in \code{ChargingModel}. Which limit is active first? Which danger does the model not show?
+\end{exercises}

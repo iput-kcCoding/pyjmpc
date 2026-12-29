@@ -65,7 +65,9 @@ is below 1e-8 for the eight cases with a linear plant. It is 6e-6 for the invert
 pendulum and 4e-3 K for the stirred tank reactor, whose plants are integrated by another
 solver than in MATLAB. The number of solver iterations is the same in all ten cases.
 
-The manual describes all functions, and the textbook the theory behind them.
+The [manual](docs/manual/pyjmpc-manual.pdf) describes all functions, and the
+[textbook](docs/textbook/jmpc-textbook.pdf) the theory behind them. Both folders contain the
+LaTeX sources.
 
 ## Limits
 

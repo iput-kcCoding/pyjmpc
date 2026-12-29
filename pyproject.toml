@@ -31,6 +31,8 @@ packages = ["src/pyjmpc"]
 [tool.ruff]
 line-length = 90
 src = ["src"]
+# The scripts in docs are laid out for the printed page
+extend-exclude = ["docs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "NPY", "RUF"]

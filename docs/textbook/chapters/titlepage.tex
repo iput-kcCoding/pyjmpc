@@ -1,0 +1,26 @@
+\newcommand{\bookauthor}{Iput Kasiyanto} % change here if needed
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+\fill[ink] (current page.south west) rectangle (current page.north east);
+\fill[cB] (current page.north west) rectangle ([yshift=-14mm]current page.north east);
+\node[anchor=north west,text=white!80,font=\sffamily\large] at ([xshift=26mm,yshift=-34mm]current page.north west) {Theory, solvers and tutorials};
+\node[anchor=north west,text=white,font=\sffamily\bfseries\fontsize{34}{42}\selectfont,text width=160mm,align=left,execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000\relax}] at ([xshift=25mm,yshift=-50mm]current page.north west) {Model Predictive Control with jMPC};
+\node[anchor=north west,text=white,font=\sffamily\Large,text width=150mm,align=left,execute at begin node={\hyphenpenalty=10000\relax}] at ([xshift=26mm,yshift=-118mm]current page.north west) {A companion to the jMPC Toolbox and its Python port, with an application to the fast charging of lithium-ion cells};
+\node[anchor=south west,text=white,font=\sffamily\large] at ([xshift=26mm,yshift=26mm]current page.south west) {\bookauthor};
+\end{tikzpicture}
+\end{titlepage}
+\thispagestyle{empty}\vspace*{\fill}{\small\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}%
+Draft of 29 December 2026.
+
+This book explains the theory behind the jMPC Toolbox 3.22 and works through its examples. The toolbox
+is the work of Jonathan Currie and is distributed under the BSD 3-Clause licence
+\cite{currie2023}. This is an independent text. It was not reviewed or endorsed by the author of the
+toolbox.
+
+The text was drafted with the assistance of an AI system (Claude). The derivations were worked out
+for this book in one notation, and the numbers come from scripts that were executed. The original
+toolbox was run in GNU Octave, not in MATLAB, and Simulink was not available. All results are
+simulations. \Cref{app:record} states what was run and what was not. A technical review by a
+specialist is still required before the text is used for teaching or published.
+
+All figures were computed or drawn for this book by the scripts in its folder \code{code}.\par}\clearpage

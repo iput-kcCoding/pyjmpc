@@ -1,0 +1,146 @@
+\chapter{Interior point methods}\label{ch:ip}
+\begin{objectives}
+\item derive the search direction of a primal-dual interior point method;
+\item explain the methods of Wright and Mehrotra as choices of one parameter;
+\item choose the tolerance and interpret the exit flags of the solver.
+\end{objectives}
+
+\section{Following the central path}
+The conditions of \cref{thm:kkt} are linear except for $\lambda_it_i=0$, which has a corner: either $\lambda_i$ or $t_i$ is zero. An interior point method smooths the corner. For a
+parameter $\tau>0$ it considers
+\begin{equation}
+Hz+f+M\T\lambda=0,\qquad Mz+t=b,\qquad\lambda_it_i=\tau,\qquad\lambda>0,\ t>0.\label{eq:central}
+\end{equation}
+\begin{theorem}[Central path]\label{thm:path}
+If some $\bar z$ satisfies $M\bar z<b$, \cref{eq:central} has exactly one solution for every $\tau>0$. It is the minimiser of
+$q(z)-\tau\sum_i\ln(b_i-M_iz)$, and its cost exceeds the optimal cost by at most $n_c\tau$.
+\end{theorem}
+\begin{proof}
+The barrier function $q-\tau\sum\ln t_i$ is strictly convex on the open feasible set. It tends to infinity at the boundary and for $\norm z\to\infty$, because $q$ grows quadratically and the logarithm slowly. So there is one
+minimiser. Its gradient is $Hz+f+\sum_i\frac{\tau}{t_i}M_i\T$, which vanishes exactly if \cref{eq:central} holds with $\lambda_i=\tau/t_i$. By \cref{eq:gap} the distance from the optimal cost is at most $\lambda\T t=n_c\tau$.
+\end{proof}
+The solutions form a curve that leads to the solution of the QP for $\tau\to0$. The method follows this curve approximately with Newton steps while $\tau$ decreases.
+
+\section{The search direction}\label{sec:direction}
+At the present point $(z,\lambda,t)$ with $\lambda,t>0$, let $\mu=\lambda\T t/n_c$ be the mean complementarity. The target is $\tau=\sigma\mu$ with a \emph{centring parameter} $0\le\sigma\le1$. Linearising \cref{eq:central} gives
+\begin{equation}
+\begin{bmatrix}H&M\T&0\\M&0&I\\0&\mathrm{diag}(t)&\mathrm{diag}(\lambda)\end{bmatrix}
+\begin{bmatrix}\Delta z\\\Delta\lambda\\\Delta t\end{bmatrix}=
+\begin{bmatrix}r_d\\r_p-t\\-\lambda\circ t+\sigma\mu\mathbf 1\end{bmatrix},\qquad
+\begin{aligned}r_d&=-(Hz+f+M\T\lambda),\\r_p&=b-Mz.\end{aligned}\label{eq:newton}
+\end{equation}
+\begin{proposition}[Reduced system]\label{prop:reduced}
+Let $D=\mathrm{diag}(\lambda_i/t_i)$ and $\gamma_i=\sigma\mu/\lambda_i$. The solution of \cref{eq:newton} is
+\begin{align}
+(H+M\T DM)\,\Delta z&=r_d+M\T D(r_p-\gamma),\label{eq:reduced}\\
+\Delta\lambda&=D(M\Delta z-r_p+\gamma),\qquad\Delta t=-t+\gamma-D^{-1}\Delta\lambda.\nonumber
+\end{align}
+The matrix $H+M\T DM$ is symmetric and positive definite.
+\end{proposition}
+\begin{proof}
+The third block row yields $\Delta t$. Insert it in the second row, $M\Delta z+\Delta t=r_p-t$, and solve for $\Delta\lambda$. Insert this in the first row. The matrix is the sum of a positive definite and a positive semidefinite matrix.
+\end{proof}
+The large system with $n_z+2n_c$ unknowns becomes one with $n_z$ unknowns and a Cholesky factorisation. For the linear helicopter these are 21 instead of 201. Forming $M\T DM$ costs about $n_cn_z^2$ operations and usually dominates the factorisation with
+$n_z^3/3$, because $n_c>n_z$. The number of variables therefore determines the computing time, which is the reason for move blocking.
+
+\textbf{Step length.} $\lambda$ and $t$ must stay positive. The step is
+$\alpha=\min\{1,\ 0.9995\,\min_{i:\Delta v_i<0}(-v_i/\Delta v_i)\}$, where $v$ contains $\lambda$ and $t$.
+\begin{proposition}\label{prop:residuals}
+After a step of length $\alpha$ the residuals $r_d$ and $r_p-t$ are multiplied by $1-\alpha$.
+\end{proposition}
+\begin{proof}
+Both are affine in $(z,\lambda,t)$, and \cref{eq:newton} chooses the direction so that they vanish for $\alpha=1$.
+\end{proof}
+The start need not be feasible. The method becomes feasible along the way, and it is feasible forever after one full step.
+
+\section{Wright's and Mehrotra's method}
+The two solvers of jMPC differ in $\sigma$ and in one correction. For $\sigma=0$ the step aims directly at the solution. It often hits the boundary soon, and $\alpha$ is small. For $\sigma=1$ the step returns to the central path without progress.
+
+\textbf{Wright} \cite{wright1997}, the function \code{quad_wright}, takes
+\begin{equation}
+\sigma_{j+1}=\left(\mu_{j+1}/\mu_j\right)^3.\label{eq:wrightsigma}
+\end{equation}
+If the last step reduced $\mu$ strongly, the point is well centred and the next step may be aggressive. Otherwise the method centres.
+
+\textbf{Mehrotra} \cite{mehrotra1992}, the function \code{quad_mehrotra} and the default, measures instead of guessing. It first computes the \emph{predictor} direction with $\sigma=0$ and its step length. With $\mu_{\text{aff}}$, the
+mean complementarity that this step would reach, it chooses $\sigma=(\mu_{\text{aff}}/\mu)^3$. The predictor also reveals the error of the linearisation: a full step gives $(\lambda_i+\Delta\lambda_i)(t_i+\Delta t_i)=\Delta\lambda_i\Delta t_i$ instead of
+zero. The \emph{corrector} includes this term,
+\begin{equation}
+(H+M\T DM)\Delta z=r_d+M\T\bigl(Dr_p-\kappa\bigr),\qquad\kappa_i=\frac{\sigma\mu-\Delta\lambda_i^{\text{aff}}\Delta t_i^{\text{aff}}}{t_i}.\label{eq:mehrotra}
+\end{equation}
+Both directions use the same Cholesky factor, so the second one costs little. \Cref{tab:solvers} and \cref{fig:convergence} show the gain: 11 iterations instead of 17 for the aircraft.
+\plot{convergence}{1}{The most difficult QP of the aircraft example. Left and middle: interior point methods. Right: Hildreth's method on the same problem.}{fig:convergence}
+In the last iterations the error falls much faster than by a constant factor, since $\sigma\to0$ and the method approaches a pure Newton method.
+
+\Cref{lst:ipm} is a complete solver. On 200 random problems with a tolerance of $10^{-8}$ it needs 9 iterations in the median and 15 at most, and its solutions differ by at most $2\times10^{-4}$ from accurate ones. \Cref{thm:accuracy} explains this number.
+\snippet{ch07_newton.py}{ipm}{Interior point method with Wright's centring}{lst:ipm}
+
+\section{When to stop}\label{sec:stop}
+jMPC stops when $\mu\le\text{tol}$ and
+\begin{equation}
+\varphi=\frac{\max(\norm{r_d}_\infty,\norm{r_p-t}_\infty)+n_c\mu}{\max(\abs H,\abs f,\abs M,\abs b)}\le\text{tol},\label{eq:phi}
+\end{equation}
+where the denominator is the largest element of the data. What does this mean for the input?
+\begin{theorem}[Accuracy of the solution]\label{thm:accuracy}
+If the residuals are zero, the distance from the solution $z^*$ satisfies
+\begin{equation}
+\norm{z-z^*}\le\sqrt{\frac{2n_c\mu}{\lambda_{\min}(H)}}.
+\end{equation}
+\end{theorem}
+\begin{proof}
+For the quadratic function, $q(z)-q(z^*)=(Hz^*+f)\T(z-z^*)+\half(z-z^*)\T H(z-z^*)$. The first term is not negative, because $z^*$ is optimal and $z$ feasible. With \cref{eq:gap},
+$\half\lambda_{\min}(H)\norm{z-z^*}^2\le q(z)-q(z^*)\le n_c\mu$.
+\end{proof}
+The error is proportional to the \emph{square root} of the tolerance. A tolerance of $10^{-6}$ does not mean six digits. For the linear helicopter the bound is 0.36\,V. The measured errors are smaller, but follow the
+same direction (\cref{tab:accuracy}). Two more iterations bring two more decimal digits.
+\begin{table}[htbp]\centering\small\caption{Tolerance and error of the first move for the 80 constrained QPs of the linear helicopter, Mehrotra's method with cold start.}\label{tab:accuracy}
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+Tolerance & $10^{-3}$ & $10^{-4}$ & $10^{-5}$ & $10^{-6}$ & $10^{-8}$ & $10^{-10}$\\\midrule
+Largest error of $\du$ [V] & 0.33 & 0.046 & 0.0099 & 0.0024 & $2.3\times10^{-4}$ & $1.0\times10^{-5}$\\
+Mean number of iterations & 5.0 & 6.2 & 7.2 & 7.9 & 9.2 & 9.9\\\bottomrule
+\end{tabular}\end{table}
+
+\textbf{Exit flags.} A real-time controller must know whether it can trust the result.
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}rP{44mm}L@{}}\toprule
+Flag & Name in the port & Meaning\\\midrule
+1 & \code{SOLVED} & Converged\\
+0 & \code{UNCONSTRAINED} & No limit is active (\cref{prop:global})\\
+$-1$ & \code{MAX_ITERATIONS} & Not converged, the last iterate is returned\\
+$-2$ & \code{CHOLESKY_FAILURE} & Matrix not positive definite, mostly caused by bad scaling\\
+$-3$ & \code{NUMERICAL_ERROR} & Step length zero or numbers not finite\\
+$-4$ & \code{INFEASIBLE} & The limits seem to contradict each other\\\bottomrule
+\end{tabularx}\end{center}
+In every case the port and the C code clip the input to its limits before it is applied. The actuator receives a permitted value, but the output limits may be violated.
+
+\subsection{Detecting infeasible problems}
+If no feasible point exists, $\mu$ and the residuals cannot both vanish, and $\lambda$ grows. jMPC uses heuristics: it reports infeasibility if the primal residual stagnates, or, in Mehrotra's method, if $\varphi$ rises in two consecutive iterations after the
+fourth.
+\begin{caution}[False alarms]
+The second rule can be wrong. In a charging controller with a slack weight of $10^5$ (\cref{ch:charging}) it stopped 8 feasible problems, because $\varphi$ rises for a while before the method converges. When the test
+started only after iteration 20, all problems were solved. A soft-constrained problem is always feasible, so a flag of $-4$ then points to the solver and not to the plant. The MATLAB version of the solver contains the rule only as
+a comment, and the C version uses it. The two can therefore disagree.
+\end{caution}
+
+\section{Warm start}\label{sec:warm}
+Consecutive problems are similar, so the last solution seems to be a good start. For interior point methods this is not obvious: the solution lies on the boundary, where the products $\lambda_it_i$ are nearly zero but badly balanced, and a Newton
+step from there is short. Warm starts therefore move the point back into the interior \cite{yildirim2002}. jMPC keeps $z$ and adds 0.15 to every $\lambda_i$ and $t_i$ below 0.1. This allows a limit to become active or inactive in the next sample.
+\begin{table}[htbp]\centering\small\caption{Mean number of iterations per constrained sample in the closed loop, tolerance $10^{-6}$.}\label{tab:warm}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+& \multicolumn{2}{c}{Wright}&\multicolumn{2}{c}{Mehrotra}\\
+Example & cold & warm & cold & warm\\\midrule\rows{warm_start}\bottomrule\end{tabular}\end{table}
+\Cref{tab:warm} shows a saving between nothing and 41\,\%. The worst case, which determines the hardware, profits less than the mean, because the active set changes most exactly when a setpoint changes.
+
+\begin{ringkas}
+\item An interior point method applies Newton's method to smoothed optimality conditions and needs one Cholesky factorisation per iteration.
+\item Wright derives the centring parameter from the last iteration, and Mehrotra from a trial step.
+\item The error of the input is bounded by the square root of the tolerance.
+\item Infeasibility flags are heuristic.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:ip1} Compute the central path of $\min\half z^2+z$ subject to $-z\le0$ in closed form and sketch $z(\tau)$.
+\item\label{ex:ip2} Show that $\Delta z$ in \cref{eq:mehrotra} equals \cref{eq:reduced} if the product term is omitted.
+\item\label{ex:ip3} Let the predictor step reach $\alpha=1$. What is $\mu_{\text{aff}}$ for a feasible point, and what does Mehrotra's choice then mean?
+\item\label{ex:ip4} A controller has 9 variables and 200 constraints. Estimate the ratio of the operations for $M\T DM$ and for the Cholesky factorisation. What changes if the horizon is doubled at a constant number of blocks?
+\item\label{ex:ip5} Modify \cref{lst:ipm} to use $\sigma=0$ always and test it on the random problems. What happens to the step length?
+\end{exercises}

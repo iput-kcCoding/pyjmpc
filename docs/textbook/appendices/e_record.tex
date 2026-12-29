@@ -1,0 +1,45 @@
+\chapter{Verification record}\label{app:record}
+This appendix states what was executed, with which versions, and what remains open.
+\section{Versions}
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}P{42mm}L@{}}\toprule
+jMPC & 3.22, commit \code{756b9db}, with the Linux changes of the accompanying port\\
+Operating system & Ubuntu 24.04, GCC 13\\
+Python & 3.13.18; NumPy 2.5.3, SciPy 1.18.1, Matplotlib 3.11.2, CasADi 3.8.2\\
+GNU Octave & 8.4 with the package control 4.0.1\\
+acados & Commit \code{48e223e}\\
+PyBaMM & 26.12.1.0, parameter set Chen2020\\
+Processor for timing & Intel Xeon, 2.30\,GHz, virtual machine with 4 processors, one thread used\\\bottomrule
+\end{tabularx}\end{center}
+
+\section{What was checked}
+\begin{itemize}
+\item \textbf{QP solvers.} The Python and C versions of the port give the same iterates as the C solvers of jMPC on the stored test problems. An independent solver confirms the solutions.
+\item \textbf{Closed loops.} The ten reference simulations that jMPC ships from MATLAB are reproduced with identical total numbers of iterations: 67, 14, 193, 62, 0, 396, 88, 0, 466 and 152.
+\item \textbf{Linux version of jMPC.} The scripts in \code{Examples} ran in Octave, with the exception of the parts that need Simulink, a serial port or transfer functions with dead time.
+\item \textbf{Generated C code.} The self-tests pass in double and single precision for the examples of \cref{tab:precision}, with the failure for the pendulum in single precision that the table reports.
+\item \textbf{Battery study.} See \cref{tab:cross}.
+\item \textbf{References.} DOIs were checked in Crossref. The entries \cite{wright1997,maciejowski2002,akesson2006,henson1997} are cited as the jMPC sources give them.
+\end{itemize}
+
+\section{What was not checked}
+\begin{itemize}
+\item \textbf{MATLAB and Simulink.} No licence was available. The MATLAB engine, the S-functions inside Simulink, the graphical interface \code{jGUI} and the Simulink models on Linux need a test by a user. The source of the S-functions was tested outside Simulink with a small replacement of its headers.
+\item \textbf{Hardware.} No microcontroller, laboratory helicopter or battery was used. Processor-in-the-loop code was tested through a virtual serial connection on the same computer only.
+\item \textbf{Battery parameters.} Heat capacity, cooling and activation energy in \cref{ch:charging} are assumptions.
+\end{itemize}
+
+\section{Observations on the source code of jMPC}
+The following points were found while reading version 3.22. They matter to anyone who extends the code. None of them changes the results of the shipped examples, except where noted.
+\begin{enumerate}
+\item The estimator uses the filter gain of the original model on state increments (\cref{thm:incest}). It is stable, but not optimal for the noise model that \code{dlqe} assumes.
+\item The state update uses the input change before clipping. The difference matters only if the solver stops early.
+\item The rule in the C version of Mehrotra's method that detects infeasible problems can reject solvable ones (\cref{ch:ip}). The MATLAB version has it as a comment. The single failure of the Wood--Berry example is such a false alarm after a warm start.
+\item The example \code{Linear_Examples.m} with four tanks does not reach its setpoint of level 1 (13.16\,cm), because an unmeasured level drifts to its limit (\cref{sec:tanklinear}). Octave and Python agree on this.
+\item The weight of a slack variable refers to the \emph{scaled} Hessian. Its meaning changes with horizon and weights.
+\item The test for a direct feedthrough detects positive elements of $D$ only.
+\item The option for a dual-mode controller computes a terminal weight and does not use it.
+\item The padding of the estimator gain assumes that the unmeasured outputs are the last ones.
+\item In the Simulink demonstration of the reactor, \code{CSTR_Setup.m} passes two disturbance arguments to \code{jSIM} in exchanged order.
+\item \code{jMPCEmbed.c} read a wrong element if a measured disturbance precedes a manipulated input. The Linux version corrects this.
+\end{enumerate}
+Points 6 to 9 come from reading the code and were not confirmed in MATLAB.

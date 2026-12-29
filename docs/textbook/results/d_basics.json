@@ -1,0 +1,14 @@
+{
+ "largest_move_without_limit": 1.0789237870215624,
+ "same_without_output_limit": 6.720423335160319e-06,
+ "unstable_share_and_horizon": {
+  "1": [
+   0.07007786429365963,
+   9
+  ],
+  "3": [
+   0.07007786429365963,
+   9
+  ]
+ }
+}

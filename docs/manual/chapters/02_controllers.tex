@@ -1,0 +1,167 @@
+\chapter{Models and controllers}
+\label{ch:controllers}
+
+\section{Models}
+\label{sec:models}
+
+\begin{manualtable}{P{0.21\textwidth}P{0.34\textwidth}L}{Model classes.}{tab:models}
+\thead Class & \sffamily Description & \sffamily Role \\ \midrule
+\code{StateSpace} & Matrices $A$, $B$, $C$, continuous or discrete & Plant and controller model \\
+\code{TransferFunction} & Matrix of numerators, denominators and dead times & Convert with \code{to\_discrete} \\
+\code{NonlinearModel} & Function that returns $\mathrm{d}x/\mathrm{d}t$ & Plant. Convert with \code{linearise} \\
+\end{manualtable}
+
+A controller needs a \textbf{discrete} \code{StateSpace} model. The methods of the class
+return a new model and leave the old one unchanged, so they can be chained:
+
+\begin{lstlisting}[style=py]
+model = (
+    plant.linearise(u_op, x_op)
+    .to_discrete(sample_time=0.05)
+    .with_measured_disturbances([0, 1])
+    .with_unmeasured_outputs([1])
+    .with_initial_state(x_op)
+)
+\end{lstlisting}
+
+\subsection{Dead time}
+
+A dead time in a \code{TransferFunction} is represented exactly, also if it is no multiple of
+the sample time. Past inputs become additional states. A delay between measurement and
+actuation, for example the computation time, is given to
+\code{to\_discrete(..., computational\_delay=...)}.
+
+\subsection{Special inputs and outputs}
+
+\begin{itemize}
+  \item A \textbf{measured disturbance} is an input that the controller knows but cannot
+    change, such as the ambient temperature.
+  \item An \textbf{unmeasured output} is predicted by the model and can have limits. The plant
+    does not need to supply it.
+  \item An \textbf{uncontrolled output} is measured and can have limits, but has no setpoint.
+    Every output with an output weight of zero is uncontrolled.
+\end{itemize}
+
+\subsection{Nonlinear plants}
+\label{sec:nonlinear}
+
+The controller is always linear. A nonlinear plant is linearised at an operating point, and
+the controller works with the deviations from it. All signals that you see are absolute
+values.
+
+\example{nonlinear_plant.py}
+
+\code{linearise} finds the steady state that belongs to \code{u\_op} if \code{x\_op} is
+omitted. Unstable steady states, such as the upright pendulum, must be given explicitly.
+
+\section{Horizons and weights}
+\label{sec:tuning}
+
+\begin{manualtable}{P{0.23\textwidth}P{0.32\textwidth}L}{Main tuning parameters.}{tab:tuning}
+\thead Parameter & \sffamily Meaning & \sffamily Start value and effect \\ \midrule
+Sample time & Interval between two decisions & A tenth of the time constant that you want to reach \\
+\code{prediction\_horizon} & Number of predicted samples $N_p$ & Long enough to see the plant settle. A longer horizon improves stability and costs time \\
+\code{control\_horizon} & Number of free moves $N_c$, or a list of block lengths & A quarter of $N_p$, or blocks such as \code{[1, 1, 2, 4, 8]} \\
+\code{input\_weights} & Penalty of input \emph{changes} & Increase it for a calmer input \\
+\code{output\_weights} & Penalty of the control error & Relative importance of the outputs. Zero releases an output \\
+\code{estimator\_gain} & Correction of the model state & \code{model.kalman\_gain(Q, R)}. A larger \code{R} trusts the model more \\
+\end{manualtable}
+
+The weights enter the cost as squares:
+\begin{equation}
+  J=\sum_{i=1}^{N_p}\bigl\|\operatorname{diag}(w_y)\,(r-y_{k+i})\bigr\|^2
+   +\sum_{j}\bigl\|\operatorname{diag}(w_u)\,\Delta u_{j}\bigr\|^2 .
+\end{equation}
+Doubling a weight therefore quadruples its influence. Weights also balance units: divide each
+one by the size of the deviation that you would just accept.
+
+\section{Limits}
+\label{sec:limits}
+
+\begin{lstlisting}[style=py]
+limits = jmpc.Constraints(
+    inputs=[[0, 12, 6], [0, 12, 6]],     # minimum, maximum, change per sample
+    outputs=[[0, 25], [-np.inf, 10]],    # minimum, maximum
+    soft_weights=[np.inf, 1e3],          # hard, soft
+)
+\end{lstlisting}
+
+Limits of the inputs can always be met. A limit of an output can be impossible, for example
+after a large disturbance. The quadratic programme then has no solution. A \textbf{soft} limit
+prevents this: it may be violated, but each violation costs.
+
+\begin{itemize}
+  \item Use hard limits for the inputs and soft limits for the outputs of a real plant.
+  \item The soft weight is compared with the \emph{scaled} cost, as in jMPC. Values of 5 to
+    1000 are usual if outputs have a size of about one. If the limit is violated too much,
+    increase the weight tenfold.
+  \item With weights above about $10^4$, set the option \code{normalise\_slacks=True}. It
+    improves the conditioning of the problem without changing its solution.
+\end{itemize}
+
+If the solver fails, the controller still clips the input to its limits. The property
+\code{success} of the returned \code{ControlAction} is then false.
+
+\section{Options}
+\label{sec:options}
+
+\begin{lstlisting}[style=py]
+options = jmpc.ControllerOptions(
+    look_ahead=True,
+    solver="wright",
+    input_names=["Pump voltage"],
+    input_units=["V"],
+)
+controller = controller.with_changes(options=options, prediction_horizon=20)
+\end{lstlisting}
+
+\begin{manualtable}{P{0.24\textwidth}P{0.14\textwidth}L}{Selected options. Section~\ref{sec:api-controller} lists all of them.}{tab:options}
+\thead Option & \sffamily Default & \sffamily Meaning \\ \midrule
+\code{look\_ahead} & \code{False} & The controller knows the future setpoint and acts before a step \\
+\code{initial\_input} & zero & Input before the first sample. Set it to the operating point, otherwise the controller starts with a jump \\
+\code{solver} & \code{"mehrotra"} & See Table~\ref{tab:solvers} \\
+\code{tolerance} & $10^{-6}$ & Accuracy of the solver, $10^{-4}$ in single precision \\
+\code{max\_iterations} & 30 & Bounds the calculation time \\
+\code{warm\_start} & \code{True} & Start from the solution of the previous sample \\
+\code{normalise\_slacks} & \code{False} & For large soft weights \\
+\code{single\_precision} & \code{False} & Calculate as a small processor would \\
+\end{manualtable}
+
+\section{Solvers}
+\label{sec:solvers}
+
+\begin{manualtable}{P{0.27\textwidth}L}{Solvers for the quadratic programme.}{tab:solvers}
+\thead Name & \sffamily Properties \\ \midrule
+\code{"mehrotra"} & Interior point method with predictor and corrector. Fewest iterations \\
+\code{"wright"} & Simpler interior point method. More robust if limits conflict or change quickly \\
+\code{"hildreth"} & Active set method on the dual problem. Slow if many limits are active \\
+\code{"compiled mehrotra"}, \code{"compiled wright"} & The same methods in C, called from Python \\
+\code{"casadi"}, \code{"casadi:<plugin>"} & qpOASES or another solver of CasADi, for cross-checks \\
+\end{manualtable}
+
+The solver is only called if the unconstrained optimum violates a limit. Many samples
+therefore need no iterations.
+
+\begin{note}
+The Mehrotra method keeps the infeasibility test of jMPC. It can stop a solvable problem too
+early if the soft weights are large. This happened in the battery study. Change to
+\code{"wright"} if you see the status \code{INFEASIBLE} although all output limits are soft.
+\end{note}
+
+\section{Using the controller in your own loop}
+
+\code{Simulation} is not needed on a real plant. Call \code{step} once per sample:
+
+\example{own_loop.py}
+
+\code{step} accepts the measured disturbances as a third argument. With \code{look\_ahead},
+pass one row of setpoints for each sample of the horizon.
+
+\section{Analysis}
+
+\begin{lstlisting}[style=py]
+abs(controller.closed_loop_poles()).max()   # below 1: stable while no limit is active
+abs(controller.controller_poles()).max()    # may be above 1, see the textbook
+controller.last_problem                     # H, f, A, b and the solution
+controller.predict()                        # expected outputs over the horizon
+\end{lstlisting}

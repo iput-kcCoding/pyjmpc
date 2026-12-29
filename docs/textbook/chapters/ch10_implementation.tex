@@ -1,0 +1,98 @@
+\chapter{Implementation}\label{ch:implementation}
+\begin{objectives}
+\item write down the complete algorithm and the size of its data;
+\item understand the ways in which jMPC runs the same controller;
+\item test generated code before and on the target.
+\end{objectives}
+
+\section{The complete algorithm}
+Everything that has been derived so far fits into one box.
+\begin{algo}{jMPC, once before the start}
+\begin{enumerate}
+\item Subtract the operating point from limits, build $\Ae,\Be$ \cref{eq:augmented}, then $F,\Phi,\Phi_d$ \cref{eq:prediction}.
+\item Compute $\mathcal H$ \cref{eq:hessian} and $M$ \cref{eq:constraints}, scale both, append the slacks, check $H>0$.
+\item Precompute the constant matrices of the affine functions
+$f=f_0+F_x\hat\xi+F_d\Delta d-F_rr$ and $b=b_0+B_x\hat\xi+B_uu(k-1)+B_d\Delta d$, and $H^{-1}$.
+\end{enumerate}
+\end{algo}
+\begin{algo}{jMPC, at every sample}
+\begin{enumerate}
+\item Read $y$, $r$, $d$. Correct the estimate \cref{eq:incest}.
+\item Compute $f$ and $z_0=-H^{-1}f$, then $b$. If $Mz_0\le b$, take $z=z_0$.
+\item Otherwise solve the QP with a warm start.
+\item Clip $\du$ and $u=u(k-1)+\du$ to their limits. Apply $u$.
+\item Predict $\hat\xi^-(k+1)=\Ae\hat\xi^++\Be\du+B_{e,d}\Delta d$ with the clipped $\du$.
+\end{enumerate}
+\end{algo}
+Step 5 can be executed after the input has been applied, which shortens the delay between measurement and action.
+
+\begin{caution}[Clipped moves]
+If the solver stops early, step 4 may change $\du$. The prediction must then use the changed value. The original MATLAB code uses the value before clipping, which causes an estimation error that decays with the estimator. The port uses the clipped value. For problems that are solved, both are identical.
+\end{caution}
+
+\section{Memory}
+\begin{proposition}\label{prop:memory}
+With $n_\xi=n+p$, the number of stored constants is
+\begin{equation}
+n_c(n_z+n_\xi+m+m_d+1)+2n_z^2+n_z(n_\xi+n_r+m_d+1)+n_\xi(n_\xi+m+m_d+1)+np_m+\order{m+p},
+\end{equation}
+where $n_r$ is the number of setpoints, multiplied by $\Np$ with look-ahead, and $p_m$ is the number of measured outputs.
+\end{proposition}
+\begin{proof}
+Count the elements of $M,B_x,B_u,B_d,b_0$, then of $H,H^{-1}$, then of $F_x,F_r,F_d,f_0$, then of $\Ae,\Be,B_{e,d}$ and the initial state, and of $L$.
+\end{proof}
+The first term dominates: constraints times variables. For the linear helicopter, $90\cdot(21+9+2+1)=2970$ numbers of 4818, or 11.6 of 18.9\,KiB in single precision. \Cref{tab:precision} contains the memory of six examples. All of them fit into the flash and the RAM of a common
+32-bit microcontroller with 128\,KiB and 32\,KiB. Stack and machine code come on top.
+
+\section{One controller, five ways to run it}
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}P{30mm}P{44mm}L@{}}\toprule
+Mode in jMPC & Counterpart in the port & Purpose\\\midrule
+\code{'Matlab'} & \code{simulation.solve()} & Development, all data visible\\
+\code{'Mex'} & \code{solve("compiled")} & The C engine, fast simulations\\
+\code{'Simulink'} (S-function) & \code{pyjmpc.blocks} & Signal flow with other blocks\\
+\code{jGUI} & \code{pyjmpc-gui} & Teaching, tuning with sliders\\
+\code{embed}, \code{'PIL'} & \code{generate_code}, \code{ProcessorInTheLoop} & Code for a microcontroller\\\bottomrule
+\end{tabularx}\end{center}
+The MEX file, the S-function and the embedded code share the source of the engine. An error that is found in one of them is thus corrected in all. The Python port follows the same idea: one set of C files serves the compiled simulation, the solver tests and the generated code.
+
+\section{Code generation}
+\snippet{ch10_embed.py}{embed}{Generate, verify and run C code}{lst:embed}
+The generated files contain the constants, the controller and the solver. They use no dynamic memory, and only \code{sqrt}, \code{fabs} and copying functions of the C library. The iteration limit bounds the execution time.
+
+Three stages of testing lead to the target:
+\begin{enumerate}
+\item \textbf{Self-test.} The code replays a recorded simulation and compares its inputs. Because of \cref{sec:unstablecontroller}, each sample starts from the recorded memory.
+\item \textbf{Software in the loop.} The compiled code controls the simulated plant on the computer. This also shows effects that accumulate.
+\item \textbf{Processor in the loop.} The target calculates, the computer simulates the plant, and a serial connection links both. Now the execution time can be measured.
+\end{enumerate}
+In the third stage the loop is closed, so small differences do not grow. For the laboratory helicopter, the largest difference from the compiled simulation was below $10^{-5}$\,V when a process on the same computer played the role of the target.
+\begin{caution}[Not tested on hardware]
+No microcontroller was available for this book. The execution times in it belong to a personal computer. Their ratio to those of a microcontroller depends on the clock, the floating-point unit and the memory, and has to be measured.
+\end{caution}
+
+\section{Block diagrams}
+A block diagram executes at every sample first all blocks whose output does not depend on their present input, such as a discrete plant without feedthrough, and then the others in an order in which each input is already known. This order exists exactly if the graph of
+direct dependencies has no cycle. An algebraic loop is such a cycle.
+\begin{proposition}\label{prop:order}
+A finite directed graph can be ordered such that every edge points forward if and only if it has no cycle.
+\end{proposition}
+\begin{proof}
+With a cycle no order is possible. Without a cycle some node has no incoming edge, otherwise walking backwards would finally repeat a node. Put this node first, remove it and continue.
+\end{proof}
+Simulink and the module \code{pyjmpc.blocks} both work in this way. The missing feedthrough of the plant model (\cref{ch:models}) is what makes the control loop computable.
+
+\section{jMPC on Linux}
+The algorithms of the original are independent of the operating system. Four details were not: the timer, the allocation of aligned memory, the treatment of \code{Ctrl+C}, and global variables that collided with functions of the C library. One of them was called \code{y0}, which on Linux is a
+Bessel function, and the loader connected the wrong symbol. The accompanying version puts the first three into one header file and makes the variables local. The manual lists all changes.
+
+\begin{ringkas}
+\item The real-time part consists of a few matrix-vector products, a test and, if limits are active, a QP.
+\item The product of the number of constraints and variables determines memory and computing time.
+\item Test generated code in three stages, and measure its execution time on the target.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:im1} Compute the number of constants for \cref{lst:first} and compare it with the 0.7\,KiB of \cref{tab:precision}.
+\item\label{ex:im2} Which of the constants can be saved if only the state-dependent part is needed and the unconstrained test is omitted? What does this cost in computing time?
+\item\label{ex:im3} Draw the graph of direct dependencies for controller, actuator, plant and sensor. Where would an algebraic loop arise if the plant had a feedthrough?
+\end{exercises}

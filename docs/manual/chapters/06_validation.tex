@@ -1,0 +1,108 @@
+\chapter{Validation}
+\label{ch:validation}
+
+All results in this chapter are \textbf{simulations}. They were obtained on a cloud computer (Intel
+Xeon, 2.30\,GHz, 4 virtual cores, Ubuntu 24.04, GCC 13, Python 3.13, NumPy 2.5.3, SciPy 1.18.1).
+The following command, in the folder of this manual, repeats the comparisons:
+
+\begin{lstlisting}[style=sh]
+python tools/make_tables.py /path/to/pyjmpc
+\end{lstlisting}
+
+\section{Comparison with MATLAB}
+\label{sec:reference}
+
+jMPC contains the MATLAB results of ten closed-loop simulations, with which it tests its own
+installation. pyjmpc repeats all of them (Table~\ref{tab:reference}).
+
+\begin{table}[H]
+\centering\small
+\caption{Largest difference of the plant output from the MATLAB results. The last column
+compares the total number of solver iterations. $n_x$: states, $N_p$: prediction horizon.}
+\label{tab:reference}
+\renewcommand{\arraystretch}{1.2}\rowcolors{2}{RowGrey}{white}
+\begin{tabular}{rrrrrllr}
+\toprule
+\thead Case & \sffamily $n_x$ & \sffamily $N_p$ & \sffamily variables & \sffamily constraints & \sffamily Python & \sffamily C & \sffamily iterations \\ \midrule
+\tablerows{references}
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cases 9 and 10 have a nonlinear plant. Their differences come from the integration of the plant,
+which uses another method than MATLAB. The reactor (case 10) is unstable, which amplifies small
+differences. Its output is a temperature of about 350\,K. The number of iterations is identical in
+all cases, so that the solvers take the same path.
+
+\section{Tests of jMPC on Linux}
+
+\begin{manualtable}{P{0.44\textwidth}L}{Results of the original code in GNU Octave 8.4 on Ubuntu 24.04.}{tab:octave}
+\thead Test & \sffamily Result \\ \midrule
+QP solvers against the stored solutions & Largest difference $4.8\times10^{-6}$ \\
+MEX engine, cases 1 to 8 & Largest difference $4\times10^{-9}$, same iterations \\
+MEX engine, cases 9 and 10 & $5.4\times10^{-6}$ and $4.2\times10^{-3}$, same iterations \\
+Single precision engine against double & $6.2\times10^{-7}$ \\
+S-Function in the replacement for Simulink, six cases & Largest difference $1.6\times10^{-9}$ \\
+\code{embed}, self test in double and single precision & Passed \\
+Examples & All parts that do not need Simulink, a serial port or dead time in \code{tf} \\
+\end{manualtable}
+
+Simulink, \code{jGUI} and MATLAB itself have \textbf{not} been tested
+(Section~\ref{sec:matlabtest}).
+
+\section{Tests of pyjmpc}
+
+\begin{manualtable}{P{0.44\textwidth}L}{Further tests in the folder \code{tests}.}{tab:tests}
+\thead Test & \sffamily Criterion \\ \midrule
+Optimality of the solvers & Residuals of the KKT conditions below $10^{-4}$ for random problems \\
+Agreement of the solvers & Solutions within $10^{-5}$ of each other \\
+Prediction & Equal to a simulation of the incremental model, $10^{-12}$ \\
+Long horizon without limits & Gain equal to the linear quadratic regulator, relative difference $10^{-6}$ \\
+Discretisation & Equal to SciPy, dead time equal to a simulation with a fine step \\
+Column and tanks & Mass balance, steady states of the jMPC documentation \\
+Generated code & Self test of five examples in double and four in single precision \\
+Block diagram & Equal to \code{Simulation}, $10^{-12}$ \\
+Processor in the loop protocol & Same inputs as the shared library, $10^{-5}$ \\
+\end{manualtable}
+
+\section{Battery study}
+\label{sec:batteryvalidation}
+
+The linear controller of Section~\ref{sec:battery} was compared with a nonlinear MPC that uses
+acados (commit \code{48e223e}, SQP-RTI, HPIPM with partial condensing, $T_s=5$\,s, $N=30$). The
+textbook explains the study.
+
+\begin{table}[H]
+\centering\small
+\caption{Charging from 10\% to 80\% SOC. In the lower part, the resistance of the cell is 20\%
+higher and its cooling 17\% lower than the controllers assume. Voltage and temperature are the
+largest values up to 90\% SOC. The limits are 4.2\,V and 45\,°C.}
+\label{tab:battery}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lrrrr}
+\toprule
+\thead Controller & \sffamily Time [min] & \sffamily Voltage [V] & \sffamily Temperature [°C] & \sffamily Failures \\ \midrule
+\tablerows{study_nominal}
+\midrule
+\tablerows{study_mismatch}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{manualtable}{P{0.5\textwidth}L}{Cross-checks of the battery study.}{tab:crosscheck}
+\thead Check & \sffamily Result \\ \midrule
+Same linear problem in pyjmpc and acados, 233 problems, 203 of them with active limits & Median difference $7\times10^{-10}$\,A, largest $10^{-4}$\,A \\
+Same nonlinear problem in acados and IPOPT, two problems & Largest difference $5\times10^{-7}$\,A \\
+Charge from the current and from the SOC & Relative difference below 0.2\% \\
+\end{manualtable}
+
+\section{Known limits}
+
+\begin{itemize}
+  \item No test with a real plant, a microcontroller or MATLAB was made.
+  \item The results of the battery study depend on assumed thermal parameters. The model does not
+    describe lithium plating or ageing.
+  \item The linear battery controller oscillates if the charge continues above about 98\% SOC, where
+    the voltage curve becomes very steep. End the charge before, as a charger does.
+  \item The block diagrams have one common sample time.
+\end{itemize}

@@ -1,0 +1,112 @@
+\chapter{Estimating the state}\label{ch:estimation}
+\begin{objectives}
+\item derive the steady-state Kalman filter;
+\item show that its gain is also right for the incremental model;
+\item predict what happens to outputs that have no sensor.
+\end{objectives}
+
+\section{The Kalman filter}
+The predictions of \cref{ch:prediction} start from the state, and only outputs are measured. Consider
+\begin{equation}
+x(k+1)=Ax(k)+Bu(k)+w(k),\qquad y(k)=Cx(k)+v(k),\label{eq:noisy}
+\end{equation}
+where $w$ and $v$ are independent white noise with zero mean and covariances $Q_w$ and $R_v>0$. An estimator alternates between two steps, with
+$\hat x^-$ the estimate before and $\hat x^+$ the estimate after the measurement:
+\begin{align}
+\text{correction:}&&\hat x^+(k)&=\hat x^-(k)+L\bigl(y(k)-C\hat x^-(k)\bigr),\label{eq:kfcorr}\\
+\text{prediction:}&&\hat x^-(k+1)&=A\hat x^+(k)+Bu(k).
+\end{align}
+\begin{theorem}[Optimal gain]\label{thm:kalman}
+Let $P^-$ be the covariance of the error of $\hat x^-$. The gain that minimises the trace of the covariance $P^+$ after the correction is
+\begin{equation}
+L=P^-C\T(CP^-C\T+R_v)^{-1}.\label{eq:kfgain}
+\end{equation}
+\end{theorem}
+\begin{proof}
+The error after the correction is $e^+=(I-LC)e^--Lv$. As $e^-$ and $v$ are uncorrelated, $P^+=(I-LC)P^-(I-LC)\T+LR_vL\T$. With $\Sigma=CP^-C\T+R_v$ and
+$L_*=P^-C\T\Sigma^{-1}$, completing the square gives $P^+=P^--L_*\Sigma L_*\T+(L-L_*)\Sigma(L-L_*)\T$. The last term is positive semidefinite and vanishes for $L=L_*$.
+\end{proof}
+Since $P^-(k+1)=AP^+(k)A\T+Q_w$, the covariance follows a Riccati recursion, the same as \cref{eq:riccati} with $A\to A\T$, $B\to C\T$. If $(C,A)$ is detectable and $(A,Q_w^{1/2})$ is
+stabilisable, it converges, and the constant gain is
+computed from the algebraic equation. Kalman's original paper treats the time-varying case \cite{kalman1960}.
+
+\begin{caution}[Two gains with the same name]
+Many programs return the gain $AL$ of the combined step
+$\hat x^-(k+1)=A\hat x^-(k)+Bu(k)+AL(y-C\hat x^-)$. jMPC expects $L$ of \cref{eq:kfcorr}, which MATLAB calls the filter gain of \code{dlqe}.
+\end{caution}
+
+\section{The estimator of the incremental model}\label{sec:incrementalestimator}
+jMPC applies the gain $L$ of the original model to the incremental one. At each sample it computes, for the measured outputs,
+\begin{align}
+\nu(k)&=y(k)-\hat y^-(k),&\Delta\hat x^+(k)&=\Delta\hat x^-(k)+L\nu(k),&\hat y^+(k)&=y(k),\label{eq:incest}
+\end{align}
+and predicts with \cref{eq:augmented}. The measured output replaces its prediction completely. Why is $L$, designed for $x$, the right gain for $\dx$?
+\begin{theorem}[Error of the incremental estimator]\label{thm:incest}
+Let the plant equal the model without noise, and let all outputs be measured. The estimation error $\epsilon=\dx-\Delta\hat x^-$ obeys
+\begin{equation}
+\epsilon(k+1)=A(I-LC)\,\epsilon(k),
+\end{equation}
+which is the error equation of the ordinary filter.
+\end{theorem}
+\begin{proof}
+The previous correction set $\hat y^+(k-1)=y(k-1)$, so $\hat y^-(k)=y(k-1)+C\Delta\hat x^-(k)$ by \cref{eq:augmented}. The plant satisfies $y(k)=y(k-1)+C\dx(k)$. Hence
+$\nu(k)=C\epsilon(k)$. The correction leaves the error $(I-LC)\epsilon(k)$, and the prediction multiplies it by $A$, since the known input change cancels.
+\end{proof}
+The Kalman design therefore guarantees stability also here. It is not optimal for the noise of \cref{eq:noisy}, however. The innovation now contains
+$v(k)-v(k-1)$, which is not white, and the process noise enters as a difference. In the incremental model, $Q_w$ describes how much the \emph{increment} of the state may change unexpectedly, for
+example through a load. In practice, $Q_w$ and $R_v$ are tuning parameters. Only their ratio matters.
+
+\begin{proposition}\label{prop:ratio}
+The gain does not change if $Q_w$ and $R_v$ are multiplied by the same positive number.
+\end{proposition}
+\begin{proof}
+If $P$ solves the Riccati equation for $(Q_w,R_v)$, then $cP$ solves it for $(cQ_w,cR_v)$, and the factor cancels in \cref{eq:kfgain}.
+\end{proof}
+
+\textbf{No estimator.} If the gain is omitted, $L=0$. The state increments are then predicted in open loop, while the measured outputs still replace their predictions. By \cref{thm:incest} the error decays with
+the poles of $A$. This works for a stable plant and is impossible for an unstable one.
+
+\Cref{fig:estimator} and \cref{tab:estimator} show the quadruple tank of \cref{sec:tankcase} with measurement noise and an unmeasured load of $-1$\,V on one pump from sample 80 on. The default
+$Q_w=R_v=I$ trusts the sensors. It limits the effect of the load to 0.35\,cm, and it passes the noise on to the pumps. A gain that is fifteen times smaller behaves almost like no estimator. No choice is best in both columns.
+\plot{estimator}{0.95}{Load at $t=240$\,s and setpoint change at 300\,s with three estimators.}{fig:estimator}
+\begin{table}[htbp]\centering\small\caption{Compromise between noise and loads. The deviation was computed without noise.}\label{tab:estimator}
+\begin{tabular}{@{}lrrr@{}}\toprule
+Gain & Largest element of $L$ & Deviation after the load [cm] & Standard deviation of $\du_1$ [V]\\\midrule
+none & 0 & 0.55 & 0.041\\ $Q_w=0.01I$, $R_v=I$ & 0.039 & 0.53 & 0.046\\ $Q_w=I$, $R_v=I$ & 0.59 & 0.35 & 0.158\\\bottomrule
+\end{tabular}\end{table}
+
+\section{Unmeasured outputs}\label{sec:unmeasured}
+Let $C=[C_1;C_2]$ with a sensor only for $y_1=C_1x$. The gain is designed with $C_1$ and corrects $\Delta\hat x$. The predicted $\hat y_2$ receives no correction:
+\begin{equation}
+\hat y_2(k+1)=\hat y_2(k)+C_2\Delta\hat x^-(k+1).
+\end{equation}
+\begin{theorem}[Drift of unmeasured outputs]\label{thm:drift}
+The estimator with $p_2$ unmeasured outputs has $p_2$ eigenvalues at 1. In the noise-free case with $\hat y_1$ corrected as in \cref{eq:incest}, the error $y_2-\hat y_2$ converges to a constant that is in general not zero. It depends on the initial error and on every
+correction that was made.
+\end{theorem}
+\begin{proof}
+Let $\eta=y_2-\hat y_2$, evaluated after the correction. From $y_2(k+1)=y_2(k)+C_2\dx(k+1)$ it follows that $\eta(k+1)=\eta(k)+C_2\epsilon(k+1)$. With \cref{thm:incest}, applied to $C_1$, the joint error matrix is block
+triangular with the blocks $A(I-LC_1)$ and $I$. As $\epsilon$ decays exponentially, $\eta$ converges to $\eta(0)+C_2\sum_{k\ge1}\epsilon(k)$.
+\end{proof}
+A wrong start is never forgotten. If the output is only predicted for information, this is harmless. If it has a \emph{limit}, the controller
+respects the limit of a wrong value, permanently. \Cref{sec:tanklinear} shows an example of jMPC in which this happens.
+
+\begin{keyidea}[Consequence for the initial state]
+An unmeasured output with a limit needs a correct initial state, or a state estimate from another source. The estimator of the incremental model cannot repair it.
+\end{keyidea}
+
+A second remark concerns the initial value of $\dx$. jMPC starts from the increment that leads to $x_0$ with constant input $u=0$ in deviation coordinates, $\dx(0)=(I-A^{-1})x_0$. This is right if the plant was
+moving on this trajectory, and wrong if it was at rest at another input.
+
+\begin{ringkas}
+\item The filter gain $L$ of the original model gives the incremental estimator the same error dynamics.
+\item The ratio of $Q_w$ and $R_v$ decides between fast compensation of loads and quiet actuators.
+\item The error of an unmeasured output does not decay.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:est1} Compute the steady-state gain for $A=C=1$, $Q_w=q$, $R_v=1$. What are the limits for $q\to0$ and $q\to\infty$?
+\item\label{ex:est2} The plant is an integrator and $L=0$. Is the estimator stable? Is the closed loop necessarily unstable?
+\item\label{ex:est3} Two sensors have noise with standard deviations of 0.1\,K and 5\,kPa. The default is $R_v=I$. What is wrong, and how can it be repaired without changing $R_v$?
+\item\label{ex:est4} Show that $(\Ce,\Ae)$ with all outputs measured is detectable if and only if $(CA,A)$ is, and that this holds if $(C,A)$ is detectable.
+\end{exercises}

@@ -1,0 +1,8 @@
+{
+ "memory": {
+  "Constants [byte]": 14416,
+  "Static variables [byte]": 6660,
+  "Total [byte]": 21076
+ },
+ "difference_in_the_loop": 0.000685241774058501
+}

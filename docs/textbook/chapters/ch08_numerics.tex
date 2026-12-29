@@ -1,0 +1,85 @@
+\chapter{Scaling and finite precision}\label{ch:numerics}
+\begin{objectives}
+\item describe the scaling of jMPC and its effect on slack variables;
+\item estimate whether single precision is sufficient;
+\item recognise problems whose conditioning grows with the horizon.
+\end{objectives}
+
+\section{Condition number}
+If the data of a linear system $Hz=-f$ have relative errors of size $\epsilon$, the relative error of $z$ is about $\cond(H)\epsilon$. Rounding alone gives $\epsilon\approx10^{-16}$ in double and $\epsilon\approx10^{-7}$ in single precision. With
+$\cond(H)=10^5$, single precision leaves two correct digits. In an interior point method the matrix $H+M\T DM$ is worse than $H$, because the elements of $D$ tend to zero or infinity. This is less harmful than it looks, since the large elements belong to directions that the active limits
+determine anyway \cite{wright1997book}, but it consumes digits.
+
+\section{Scaling in jMPC}
+\begin{proposition}[Invariance]\label{prop:scaling}
+Multiplying $H$ and $f$ by $s_H>0$, and $M$ and $b$ by $s_M>0$, does not change the solution of \cref{eq:qp}. The multipliers change by the factor $s_H/s_M$.
+\end{proposition}
+\begin{proof}
+Multiply \cref{eq:kkt1} by $s_H$ and write $s_HM\T\lambda=(s_MM)\T(s_H/s_M)\lambda$. The other conditions keep their signs.
+\end{proof}
+jMPC chooses $s_H$ and $s_M$ so that the largest elements of the Hessian and of the constraint matrix become 1. Then the tolerances of \cref{sec:stop} mean the same for every plant. A uniform factor does not change the condition number, however.
+
+The slack weights are an exception. jMPC scales only the block of the moves and leaves the weights as they are:
+\begin{equation}
+H=\begin{bmatrix}s_H\mathcal H&0\\0&W_s\end{bmatrix},\qquad\cond(H)\ge\frac{\max(W_s)}{\lambda_{\min}(s_H\mathcal H)}.
+\end{equation}
+A slack weight of $10^5$ beside elements of size 1 creates a condition number of at least $10^5$.
+\begin{proposition}[Normalised slacks]\label{prop:slack}
+With $\bar\varepsilon=W_s^{1/2}\varepsilon$ the slack block of $H$ becomes the identity, and the columns of $M$ that belong to the slacks are divided by $\sqrt{w}$. The moves $\Delta U$ of the solution do not change.
+\end{proposition}
+\begin{proof}
+This is a regular linear substitution of variables: $\half\varepsilon\T W_s\varepsilon=\half\bar\varepsilon\T\bar\varepsilon$ and $M_\varepsilon\varepsilon=M_\varepsilon W_s^{-1/2}\bar\varepsilon$.
+\end{proof}
+The port offers this substitution as the option \code{normalise_slacks}. It is off by default, so that the results stay identical to those of jMPC. \Cref{tab:scaling} shows its effect.
+\begin{table}[htbp]\centering\small\caption{Condition number of $H$. For the battery see \cref{ch:charging}.}\label{tab:scaling}
+\begin{tabular}{@{}lrrr@{}}\toprule
+Example & Without scaling & Scaling of jMPC & and normalised slacks\\\midrule\rows{scaling}\bottomrule\end{tabular}\end{table}
+In the first three examples the moves themselves determine the remaining value. Physical scaling helps there: choose units in which each input and output varies by about 1.
+
+\section{Unstable plants and long horizons}\label{sec:unstablepred}
+\begin{proposition}\label{prop:growth}
+Let $A$ have a real eigenvalue $\rho>1$ that is controllable, and visible in a controlled output. For fixed moves, the largest element of $\Phi\T Q\Phi$ grows as $\rho^{2\Np}$, and there are directions of $\Delta U$ in which the unstable mode is not excited. For more than one move,
+$\cond(\mathcal H)$ grows as $\rho^{2\Np}$.
+\end{proposition}
+\begin{proof}
+The step response contains the term $c_\rho\rho^{i}$ with $c_\rho\ne0$. The last rows of $\Phi$ are then dominated by $\rho^{\Np}$, and $v\T\Phi\T Q\Phi v$ contains $\rho^{2\Np}$ for general $v$. The coefficient of this mode at the end of the horizon is one linear function of $\Delta U$ (per unstable mode). On its null space the mode returns to zero, and
+the cost stays bounded for growing $\Np$. The ratio of the largest and the smallest value of $v\T\mathcal Hv/\norm v^2$ grows accordingly.
+\end{proof}
+The inverted pendulum of \cref{sec:pendulum} has $\rho=1.409$. From $\Np=30$ to 40 the factor should be $\rho^{20}=950$, and \cref{tab:pendulum} shows 920. From 40 to 60 it should be $\rho^{40}=9.1\times10^5$, and the table shows $9.0\times10^5$.
+\begin{table}[htbp]\centering\small\caption{Inverted pendulum, 400 samples. QP failures for different horizons.}\label{tab:pendulum}
+\begin{tabular}{@{}rrrr@{}}\toprule
+$\Np$ & $\cond(H)$ & Failures, double & Failures, single\\\midrule\rows{pendulum}\bottomrule\end{tabular}\end{table}
+\begin{keyidea}[Two walls]
+A short horizon fails for reasons of control: the plan does not see that the cart must turn round before it reaches the end of the track, and the hard limits become infeasible. A long horizon fails for reasons of arithmetic. In double precision a window
+between about 30 and 40 samples remains. In single precision there is none in this example.
+\end{keyidea}
+The remedy is a prediction of the stabilised plant. With $u=-Kx+v$ and a stabilising $K$, the matrix $A-BK$ replaces $A$, and all powers remain bounded. The limits on $u$ then become limits on $v-Kx$. jMPC does not offer this. A linear MPC with the states as variables, as in
+acados, avoids the powers as well.
+
+\section{Single precision}\label{sec:single}
+Many microcontrollers calculate single precision in hardware and double precision in software. Single precision also halves the memory. \Cref{tab:precision} separates two effects: the tolerance of $10^{-4}$, which single precision requires, and rounding itself. For the benign examples nearly the
+whole difference comes from the tolerance. The first two columns of differences are equal within a few percent.
+\begin{table}[htbp]\centering\small\caption{Largest difference of the input in the closed loop from a solution in double precision with tolerance $10^{-10}$. Memory in single precision: constants and static variables.}\label{tab:precision}
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+& & & \multicolumn{2}{c}{Memory [KiB]}&\multicolumn{2}{c}{Difference at tol. $10^{-4}$}\\
+Example & $n_z$ & $n_c$ & const. & static & double & single\\\midrule\rows{precision}\bottomrule\end{tabular}\end{table}
+
+A practical procedure before the step to single precision:
+\begin{enumerate}
+\item Compute $\cond(H)$. Below $10^3$ there is no problem to expect, above $10^5$ failures are likely. These are rules of thumb.
+\item Normalise the slacks and scale inputs and outputs.
+\item Run the closed loop with the option \code{single_precision} in all expected situations, and compare.
+\item Watch the exit flags. A failure does not raise an alarm by itself.
+\end{enumerate}
+
+\begin{ringkas}
+\item Scaling the cost and the limits does not change the solution. The slack weights escape the scaling of jMPC.
+\item For unstable plants the condition number grows as $\rho^{2\Np}$.
+\item In single precision, the looser tolerance is usually the larger source of error, until the condition number becomes too large.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:num1} An output is measured in pascal, with a range of $10^5$, another one in kelvin with a range of 10. Both have weight 1. Which elements of $\mathcal H$ dominate? Give weights or units that repair it.
+\item\label{ex:num2} For which horizon does the pendulum controller reach $\cond(H)=10^{16}$ in theory?
+\item\label{ex:num3} Verify \cref{prop:slack} numerically with \code{controller.with_changes} for the example \code{linear/rossiter-mimo}.
+\end{exercises}

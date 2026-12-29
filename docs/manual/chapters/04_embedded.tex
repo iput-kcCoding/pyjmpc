@@ -1,0 +1,104 @@
+\chapter{C code and microcontrollers}
+\label{ch:embedded}
+
+\section{Generated files}
+
+\code{generate\_code} turns a controller into a self-contained C99 programme. It corresponds to
+\code{embed} in jMPC. The code allocates no memory and needs only \code{sqrt}, \code{fabs},
+\code{memcpy} and \code{memset}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=7mm and 12mm]
+  \node[accent,minimum width=36mm] (data) {\code{mpc\_data.c}, \code{.h}\\\footnotesize matrices and sizes};
+  \node[block,right=of data,minimum width=36mm] (ctrl) {\code{mpc\_controller.c}\\\footnotesize estimator, prediction};
+  \node[block,right=of ctrl,minimum width=36mm] (qp) {\code{mpc\_qp.c}\\\footnotesize Mehrotra or Wright};
+  \node[warm,below=of data,minimum width=36mm] (test) {\code{main\_test.c}\\\footnotesize replays a simulation};
+  \node[warm,below=of ctrl,minimum width=36mm] (pil) {\code{main\_pil.c}\\\footnotesize processor in the loop};
+  \node[warm,below=of qp,minimum width=36mm] (own) {your \code{main.c}\\\footnotesize timer, sensors, actuators};
+  \draw[flow] (data) -- (ctrl); \draw[flow] (ctrl) -- (qp);
+  \draw[flow] (test) -- (ctrl.south west); \draw[flow] (pil) -- (ctrl);
+  \draw[flow] (own) -- (ctrl.south east);
+\end{tikzpicture}
+\caption[{Generated files}]{Generated files. Only \code{mpc\_data} depends on the controller. One of the three
+programmes in the lower row calls it.}
+\label{fig:files}
+\end{figure}
+
+\example{generate_code.py}
+
+The first line of the output is the memory in bytes: constants for the flash memory and static
+variables for the RAM. The stack and the machine code are not included.
+
+\section{Interface}
+
+\begin{lstlisting}[language=C]
+#include "mpc_controller.h"
+#include "mpc_data.h"
+
+real_t y[MPC_N_MEASURED], r[MPC_N_SETPOINT], u[MPC_N_MANIPULATED];
+real_t d[MPC_N_DISTURBANCES + 1];
+mpc_info_t info;
+
+mpc_init();
+/* in the timer interrupt, once per sample */
+mpc_step(y, r, d, u, &info);
+if (info.status < 0) { /* u is within its limits, but not optimal */ }
+\end{lstlisting}
+
+All arguments are absolute values in plant units, in the order of the model. If the actuator did
+not carry out the last command, for example in manual mode, call
+\code{mpc\_set\_memory(0, u\_applied)} before the next step. The controller then starts from the
+input that was really applied.
+
+\section{Checks before the hardware test}
+
+\begin{enumerate}
+  \item \textbf{Self test.} \code{verify\_code} compiles \code{main\_test.c} with all warnings
+    treated as errors, and replays a recorded simulation. Each step starts from the recorded
+    memory of the controller. Without this, a controller that is unstable on its own would
+    amplify rounding errors, although the closed loop is stable.
+  \item \textbf{Software in the loop.} \code{CompiledController} runs the same code as a shared
+    library in the simulated loop.
+  \item \textbf{Processor in the loop.} The board calculates and the computer simulates the
+    plant.
+\end{enumerate}
+
+\section{Processor in the loop}
+\label{sec:pil}
+
+\example{processor_in_the_loop.py}
+
+For a board, copy the generated files into a project of its development environment and replace the
+three functions with the prefix \code{pil\_} in \code{main\_pil.c}: read bytes, write bytes, and
+read a timer in microseconds.
+
+\begin{manualtable}{P{0.2\textwidth}P{0.42\textwidth}L}{Protocol. Numbers are little endian. Real numbers have four bytes in single precision.}{tab:protocol}
+\thead Direction & \sffamily Bytes & \sffamily Meaning \\ \midrule
+to the board & \code{'I'} & Initialise. The answer is \code{'R'} \\
+to the board & \code{'S'}, outputs, setpoints, disturbances & One sample \\
+from the board & inputs, status, iterations, microseconds & Three integers of 32 bits follow the inputs \\
+\end{manualtable}
+
+\begin{warningbox}
+The protocol was tested with a process on the same computer, not with a board. Measure the
+execution time on your target. The times in this manual belong to a personal computer and do not
+permit a conclusion about a microcontroller.
+\end{warningbox}
+
+\section{Single precision}
+\label{sec:precision}
+
+Single precision saves half of the memory, and many microcontrollers calculate it in hardware.
+It needs a well-conditioned problem:
+
+\begin{itemize}
+  \item Check \code{numpy.linalg.cond(controller.H)}. Values above about $10^5$ are a warning.
+  \item Choose units in which inputs and outputs have a size of about one.
+  \item Avoid soft weights that are much larger than necessary, or set
+    \code{normalise\_slacks=True}.
+  \item Increase the input weights.
+\end{itemize}
+
+The example \code{linear/rossiter-mimo} has a condition number of $10^7$. In single precision, its
+inputs differ by up to 0.9 from the solution in double precision while the limits are active.

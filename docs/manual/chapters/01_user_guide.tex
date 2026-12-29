@@ -1,0 +1,231 @@
+\chapter{User guide}
+\label{ch:guide}
+
+\section{Introduction}
+
+\emph{pyjmpc} designs, simulates and exports model predictive controllers (MPC). It is a
+Python port of the jMPC Toolbox 3.22, which Jonathan Currie wrote for MATLAB \cite{jmpc}.
+An MPC computes the best sequence of future inputs from a linear model of the plant, applies
+the first one, and repeats the calculation at the next sample. Limits on inputs and outputs
+are part of the calculation.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=9mm and 11mm]
+  \node[warm,minimum width=33mm] (model) {Model\\\footnotesize state space, transfer\\[-1mm]\footnotesize function, nonlinear};
+  \node[accent,right=of model,minimum width=33mm] (ctrl) {Controller\\\footnotesize horizons, weights, limits};
+  \node[accent,right=of ctrl,minimum width=33mm] (sim) {Simulation\\\footnotesize script, block diagram, GUI};
+  \node[green,below=of ctrl,minimum width=33mm] (code) {C code\\\footnotesize static memory, self test};
+  \node[green,below=of sim,minimum width=33mm] (out) {Results\\\footnotesize plots, tables, CSV};
+  \draw[flow] (model) -- (ctrl);
+  \draw[flow] (ctrl) -- (sim);
+  \draw[flow] (ctrl) -- (code);
+  \draw[flow] (sim) -- (out);
+  \draw[flow] (code) -- node[lab,sloped,above]{in the loop} (sim.south west);
+\end{tikzpicture}
+\caption[{Parts of the package}]{Parts of the package. The controller is defined once and then used in all of
+them.}
+\label{fig:parts}
+\end{figure}
+
+This release consists of two items:
+
+\begin{itemize}
+  \item \textbf{pyjmpc}, the Python package. Chapters~\ref{ch:guide} to~\ref{ch:embedded} and
+    Chapter~\ref{ch:api} describe it.
+  \item \textbf{jMPC for Linux}, the original MATLAB toolbox with the changes that it needs to
+    run on Linux. Chapter~\ref{ch:jmpc} describes it, together with a dictionary for users who
+    change from jMPC to pyjmpc.
+\end{itemize}
+
+The theory is not repeated here. The companion textbook \emph{Model Predictive Control with
+jMPC} derives all equations and discusses every example.
+
+\begin{warningbox}
+This software is a research tool. The generated code has only been tested on a personal
+computer. A controller for a real plant requires tests on the target hardware and
+\textbf{independent safety functions}.
+\end{warningbox}
+
+\subsection{How to read this manual}
+
+\begin{manualtable}{P{0.42\textwidth}L}{Recommended reading.}{tab:reading}
+\thead If you want to \ldots & \sffamily Read \\ \midrule
+Install the package & Section~\ref{sec:installation} \\
+See results in five minutes & Section~\ref{sec:start} \\
+Tune a controller with the mouse & Section~\ref{sec:gui} \\
+Set up a controller for your plant & Chapter~\ref{ch:controllers} \\
+Replace a Simulink model & Section~\ref{sec:blocks} \\
+Run a controller on a microcontroller & Chapter~\ref{ch:embedded} \\
+Run the MATLAB toolbox on Linux & Section~\ref{sec:linux} \\
+Translate a jMPC script & Section~\ref{sec:dictionary} \\
+Judge how reliable the results are & Chapter~\ref{ch:validation} \\
+\end{manualtable}
+
+\section{Installation}
+\label{sec:installation}
+
+\subsection{Prerequisites}
+
+\begin{itemize}
+  \item Linux, and Miniconda (recommended) or Python 3.10 or later.
+  \item The compiler \code{gcc}, for the compiled solvers and controllers. Everything else
+    works without it.
+  \item Tk, for the graphical interface. The Python of conda contains it. For the Python of
+    Ubuntu, install the package \code{python3-tk}.
+\end{itemize}
+
+\begin{note}
+Release \manualrelease{} was tested on Ubuntu 24.04 with Python 3.13, and its graphical
+interface with Python 3.12. Other systems have not been tested.
+\end{note}
+
+\subsection{Install with conda}
+
+\begin{enumerate}
+  \item Extract \code{pyjmpc.zip}.
+  \item Open a terminal in the extracted folder, which contains \code{environment.yml}.
+  \item Create and activate the environment:
+\end{enumerate}
+\begin{lstlisting}[style=sh]
+conda env create -f environment.yml
+conda activate pyjmpc
+\end{lstlisting}
+
+\subsection{Install with pip}
+
+\begin{lstlisting}[style=sh]
+sudo apt install gcc python3-tk python3-venv
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[plot]"
+\end{lstlisting}
+
+\begin{manualtable}{P{0.16\textwidth}P{0.24\textwidth}L}{Dependencies. The optional groups are
+given in brackets after the package name, as above.}{tab:dependencies}
+\thead Group & \sffamily Packages & \sffamily Purpose \\ \midrule
+required & numpy, scipy & Arrays, integration, Riccati equation \\
+\code{plot} & matplotlib, pillow & Plots, animations and the graphical interface \\
+\code{casadi} & casadi & Independent solvers for cross-checks \\
+\code{serial} & pyserial & Processor in the loop with a board \\
+\code{pybamm} & pybamm & Electrochemical check of the battery study \\
+\code{dev} & pytest, ruff and others & Tests \\
+\end{manualtable}
+
+\subsection{Verify the installation}
+
+\begin{lstlisting}[style=sh]
+pip install -e ".[dev]"
+pytest
+\end{lstlisting}
+
+The suite contains 147 tests and takes less than a minute. One test is skipped if there is no
+display. A second one is always skipped, because its problem is too ill-conditioned for single
+precision (Section~\ref{sec:precision}).
+
+\section{Getting started}
+\label{sec:start}
+
+\subsection{The first controller}
+\label{sec:first}
+
+The following script controls the first example of jMPC, a lightly damped second-order
+system. The files of all scripts in this manual are in the folder \code{examples}.
+
+\example{first_controller.py}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.93\textwidth]{figures/siso_detail.pdf}
+\caption[{Result of the first controller}]{Result of the first controller. The input changes by at most 0.2 per sample (dotted
+lines). The solver only runs while a limit is active, otherwise it needs no iterations.}
+\label{fig:siso}
+\end{figure}
+
+\subsection{The examples}
+\label{sec:examples}
+
+All script examples of jMPC are part of the package:
+
+\begin{lstlisting}[style=sh]
+python -m pyjmpc.examples                               # list
+python -m pyjmpc.examples nonlinear/reactor             # run and show
+python -m pyjmpc.examples linear/cessna --detail --save cessna.pdf
+python -m pyjmpc.examples linear/cessna --mode compiled
+\end{lstlisting}
+
+In Python, the dictionary \code{pyjmpc.examples.EXAMPLES} maps the names to functions. Each
+one returns a \code{Simulation} that is ready to run.
+
+\begin{table}[H]
+\centering\small
+\caption{Examples with the number of states, the prediction horizon, the number of variables and
+constraints of the quadratic programme, the samples with active limits, the largest number of
+iterations, and the mean time of one step in Python and in C.}
+\label{tab:examples}
+\renewcommand{\arraystretch}{1.15}\rowcolors{2}{RowGrey}{white}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+\thead Name & \sffamily $n_x$ & \sffamily $N_p$ & \sffamily var. & \sffamily con. & \sffamily active & \sffamily iter. & \sffamily Python [µs] & \sffamily C [µs] \\ \midrule
+\tablerows{examples}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{The graphical interface}
+\label{sec:gui}
+
+The interface replaces \code{jGUI} of jMPC. The controller runs while you change the setpoint
+or add a disturbance. Start it with
+
+\begin{lstlisting}[style=sh]
+pyjmpc-gui
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[inner sep=0,draw=CodeFrame] (img) {\includegraphics[width=0.94\textwidth]{screenshots/overview.png}};
+  \begin{scope}[shift={(img.north west)},x={(img.north east)},y={(img.south west)}]
+    \foreach \x/\y/\n in {0.10/0.022/1,0.255/0.062/2,0.20/0.105/3,0.16/0.545/4,0.425/0.545/5,
+      0.425/0.93/6,0.97/0.12/7,0.97/0.58/8}
+      \node[badge] at (\x,\y) {\n};
+  \end{scope}
+\end{tikzpicture}
+\caption[{The graphical interface}]{The graphical interface with the first example. Table~\ref{tab:gui} explains the numbers.}
+\label{fig:gui}
+\end{figure}
+
+\begin{manualtable}{P{0.05\textwidth}P{0.26\textwidth}L}{Elements of Figure~\ref{fig:gui}.}{tab:gui}
+\thead & \sffamily Element & \sffamily Function \\ \midrule
+\badge{1} & Menus & \key{File} opens and saves a setup (JSON), and exports data (CSV) and C code. \key{Examples} loads one of five demonstrations \\
+\badge{2} & \key{Start}, \key{Single step}, \key{Reset} & Run in real time, advance one sample, return to the initial state \\
+\badge{3} & Tabs & \key{Controller}: tuning. \key{Models}: plant and controller model. \key{Simulation}: setpoints, load disturbances and noise \\
+\badge{4} & \key{Suggest sample time} & Enters a tenth of the largest time constant \\
+\badge{5} & \key{Apply} & Builds a new controller from the entries and resets the simulation \\
+\badge{6} & Messages & Size of the controller, warnings and errors \\
+\badge{7} & Outputs & Measured output, setpoint, and the output that the controller expects (dashed) \\
+\badge{8} & Inputs & Applied input and the input that the controller plans (dashed) \\
+\end{manualtable}
+
+Lists are separated by commas, and rows of a table by semicolons. For example,
+\code{-5, 5, 2.5; -inf, inf, 1} gives the minimum, the maximum and the largest change of two
+inputs. A model is described in the tab \key{Models} by the keys \code{numerator},
+\code{denominator} and \code{delay}, or by \code{A}, \code{B} and \code{C}. The model of the
+controller may differ from the plant, which shows how robust the tuning is.
+
+\begin{figure}[H]
+\centering
+\screenshot[0.86\textwidth]{live.png}
+\caption[{Live disturbances}]{Demonstration with three inputs and two outputs. The tab \key{Simulation} changes
+setpoints, disturbances and noise while the controller runs.}
+\label{fig:live}
+\end{figure}
+
+\begin{note}
+Three demonstrations contain transfer functions such as $(s-1)/(s+1)$, whose output reacts
+to the input without delay. The controller treats the previous input as a state in this case.
+The prediction horizon of the second demonstration is 30 instead of 10, because its input
+first acts in the wrong direction. The shorter horizon does not see beyond this and drives the
+output away from the setpoint.
+\end{note}

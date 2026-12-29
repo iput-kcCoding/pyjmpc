@@ -1,0 +1,138 @@
+\chapter{Simulation, plots and block diagrams}
+\label{ch:simulation}
+
+\section{Simulation}
+\label{sec:simulation}
+
+\begin{lstlisting}[style=py]
+simulation = jmpc.Simulation(
+    controller,
+    plant,                       # StateSpace or NonlinearModel
+    n_samples=250,
+    setpoint=setpoint,           # number, row or table
+    input_disturbance=load,      # added to the plant input, not measured
+    measured_disturbance=feed,   # absolute values, known to the controller
+    output_disturbance=noise,    # added to the measurement
+)
+result = simulation.solve()                       # controller in Python
+result = simulation.solve("compiled")             # controller in C
+result = simulation.solve(controller=device)      # any other controller
+\end{lstlisting}
+
+Each table has one row per sample. A shorter table is continued with its last row. The plant
+does not have to equal the model of the controller. It needs the same inputs, and its outputs
+must be the measured outputs of the model.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/reactor.pdf}
+\caption[{Stirred tank reactor}]{Example \code{nonlinear/reactor}. The two disturbances in the feed are measured, so
+that the controller reacts before the temperature changes.}
+\label{fig:reactor}
+\end{figure}
+
+\section{Results}
+
+A \code{SimulationResult} behaves like a dictionary whose keys contain names and units:
+
+\begin{lstlisting}[style=py]
+result.keys()
+result["Reactor temperature [K]"]          # measured output
+result["Setpoint: Reactor temperature [K]"]
+result["Model: Concentration [mol.m-3]"]   # output of the internal model
+result.summary()                           # iterations, failures and times
+result.to_csv("reactor.csv")
+\end{lstlisting}
+
+The arrays \code{u}, \code{du}, \code{plant\_output}, \code{plant\_state}, \code{status},
+\code{iterations} and \code{solve\_time} are available as attributes. Row~0 is the state before
+the first step.
+
+\section{Plots}
+
+\begin{manualtable}{P{0.34\textwidth}L}{Functions in \code{pyjmpc.plotting}. All return a Matplotlib figure.}{tab:plots}
+\thead Function & \sffamily Content \\ \midrule
+\code{plot\_result(controller, result)} & Outputs with setpoints and limits, and inputs. \code{detail=True} adds input changes and iterations \\
+\code{plot\_timing(result)} & Time and iterations of each step \\
+\code{compare\_results(\{name: result\})} & Several simulations in the same panels \\
+\code{ScrollPlot(titles, window)} & Window that moves with a running controller \\
+\code{save\_animation(...)} & GIF from a drawing function \\
+\end{manualtable}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/tank_estimator.pdf}
+\caption[{Comparison of two controllers}]{\code{compare\_results} with the quadruple tank under a load disturbance and
+measurement noise, with and without a state estimator.}
+\label{fig:compare}
+\end{figure}
+
+\section{Block diagrams}
+\label{sec:blocks}
+
+The module \code{pyjmpc.blocks} replaces the Simulink library of jMPC. A diagram consists of
+blocks and signals at one sample time.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=10mm and 12mm]
+  \node[warm] (r) {\code{Source}\\\footnotesize setpoint};
+  \node[accent,right=of r] (c) {\code{ControllerBlock}\\\footnotesize mpc};
+  \node[block,right=of c] (v) {\code{Function}\\\footnotesize valve};
+  \node[green,right=of v] (p) {\code{PlantBlock}\\\footnotesize plant};
+  \draw[flow] (r) -- (c); \draw[flow] (c) -- node[lab,above]{u} (v);
+  \draw[flow] (v) -- (p);
+  \draw[flow] (p.south) -- ++(0,-7mm) -| node[lab,pos=0.25,above]{y} (c.south);
+\end{tikzpicture}
+\caption{Diagram of the following script.}
+\label{fig:blocks}
+\end{figure}
+
+\example{block_diagram.py}
+
+A block of your own is a subclass of \code{Block} with the methods \code{output} and
+\code{update}. Loops in which every block reacts immediately (algebraic loops) are rejected.
+
+\begin{manualtable}{P{0.36\textwidth}L}{Counterparts of the Simulink models of jMPC.}{tab:simulink}
+\thead Simulink model & \sffamily Function in \code{pyjmpc.examples.diagrams} \\ \midrule
+\code{jMPC\_simulink}, \code{jMPC\_simulinkNL} & \code{closed\_loop\_diagram(simulation)} \\
+\code{InvPend}, \code{ThreeDOFHeli}, \code{CSTR\_Model} & \code{pendulum\_demo}, \code{helicopter\_demo}, \code{reactor\_demo} \\
+3D animations & \code{animate("pendulum", "pendulum.gif")}, also \code{"helicopter"} and \code{"reactor"} \\
+\code{ScrollPlot} & \code{pyjmpc.plotting.ScrollPlot} \\
+\end{manualtable}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.36\textwidth]{figures/animation_pendulum.pdf}\hfill
+\includegraphics[width=0.32\textwidth]{figures/animation_helicopter.pdf}\hfill
+\includegraphics[width=0.28\textwidth]{figures/animation_reactor.pdf}
+\caption{Single frames of the three animations.}
+\label{fig:animations}
+\end{figure}
+
+\section{Battery fast charging}
+\label{sec:battery}
+
+The module \code{pyjmpc.battery} contains the case study of the textbook, a lithium-ion cell
+that is charged as fast as its voltage and temperature allow:
+
+\begin{lstlisting}[style=py]
+from pyjmpc import Simulation
+from pyjmpc.battery import ChargingModel, ChargingSetup, charging_controller
+
+cell = ChargingModel()
+setup = ChargingSetup(temperature_limit=273.15 + 40)
+controller = charging_controller(cell, setup=setup)
+result = Simulation(controller, cell.plant(0.1), 480, [setup.current_limit]).solve()
+\end{lstlisting}
+
+The current is \textbf{positive on charge} in this module. Other cells are described by the
+tables in \code{battery/data} and the dictionary \code{LG\_M50}. The module
+\code{pyjmpc.battery.acados\_controller} contains a nonlinear MPC for comparison. It needs
+acados, and is therefore not imported automatically.
+
+\begin{warningbox}
+The default current limit of 1.5C is about twice the 0.7C that the datasheet permits. It only
+serves to make all limits active in the simulation. The electrochemical model of PyBaMM predicts
+lithium plating with this current. Do not charge a real cell in this way.
+\end{warningbox}

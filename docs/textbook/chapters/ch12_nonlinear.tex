@@ -1,0 +1,99 @@
+\chapter{Nonlinear plants}\label{ch:nonlinear}
+\begin{objectives}
+\item control a nonlinear plant with a linear model and judge the limits of this approach;
+\item choose horizons for unstable plants;
+\item use measured disturbances.
+\end{objectives}
+
+The five sections of \code{Nonlinear_Examples.m} share one scheme. The plant is a set of differential equations, integrated between the samples with constant inputs. The controller predicts with a linearisation at one operating point:
+\begin{lstlisting}
+plant = NonlinearModel(rhs, C, parameters)            # jNL in MATLAB
+model = plant.linearise(u_op, x_op).to_discrete(Ts)   # linearize and c2d
+\end{lstlisting}
+The error of the prediction is of second order (\cref{eq:lin}). The integrators of the incremental model remove its steady part, and the receding horizon repairs the rest at each sample. This often works over a surprisingly wide range.
+
+\section{Helicopter}\label{sec:nlheli}
+The equations of the helicopter are, with elevation $\epsilon$, rotation $\theta$, pitch $\varphi$ and the motor voltages $u_1,u_2$,
+\begin{equation}
+J_\epsilon\ddot\epsilon=K_fl_a(u_1+u_2)\cos\varphi-F_gl_a,\qquad
+J_\theta\ddot\theta=-F_gl_a\sin\varphi,\qquad
+J_\varphi\ddot\varphi=K_fl_h(u_1-u_2).
+\end{equation}
+The hover voltages $u_1=u_2=F_g/(2K_f)=0.5\unit V$ are the operating point. The linear model contains neither $\cos\varphi$ nor $\sin\varphi$: it expects that pitching costs no lift. The slack weight of the pitch limit is now $10^3$ instead of 5.
+\outputplot{ex_nonlinear_helicopter}{Helicopter with nonlinear plant.}{fig:nlheli}
+\Cref{fig:nlheli} should be compared with \cref{fig:heli}. During a rotation the pitch angle stays at its limit of 1.05\,rad, where half of the lift is lost, since $\cos1.05=0.50$. The elevation sags, the controller corrects, and after the release of the pitch the elevation exceeds its limit of 0.48\,rad and
+reaches 0.51\,rad. The plan respected the limit. The plant did not, because the limit applies to the prediction only. If a limit protects equipment, a margin is needed whose size corresponds to the model error.
+
+\section{Four tanks}\label{sec:nltanks}
+The levels obey Bernoulli's law,
+\begin{equation}
+\dot h_1=-\tfrac aA\sqrt{2gh_1}+\tfrac aA\sqrt{2gh_3}+\tfrac{\gamma_1k_1}{A}u_1,\qquad\dot h_3=-\tfrac aA\sqrt{2gh_3}+\tfrac{(1-\gamma_2)k_2}{A}u_2,
+\end{equation}
+and correspondingly for tanks 2 and 4. All four levels are measured here. The simulation starts with empty tanks, far from the operating point at 15\,cm.
+\begin{proposition}[Zero of the linearised tanks]\label{prop:zero}
+The linearised plant from $(u_1,u_2)$ to $(h_1,h_2)$ has a zero in the right half-plane exactly if $\gamma_1+\gamma_2<1$.
+\end{proposition}
+\begin{proof}
+With time constants $T_i$ and static gains $c_i=T_ik_i/A>0$ the transfer matrix is $G_{11}=\frac{\gamma_1c_1}{1+sT_1}$, $G_{12}=\frac{(1-\gamma_2)c_1'}{(1+sT_1)(1+sT_3)}$, and so on \cite{johansson2000}. Its determinant is proportional to
+\[
+(1+sT_3)(1+sT_4)-\frac{(1-\gamma_1)(1-\gamma_2)}{\gamma_1\gamma_2}.
+\]
+The zeros solve a quadratic equation with positive coefficients of $s^2$ and $s$. One of them is positive exactly if the constant term is negative, $(1-\gamma_1)(1-\gamma_2)>\gamma_1\gamma_2$, that is $\gamma_1+\gamma_2<1$.
+\end{proof}
+Here $\gamma_1=\gamma_2=0.36$. The plant is non-minimum phase: most of the water that raises a lower tank arrives through the upper tank of the other side. A single-loop controller that pairs $u_1$ with $h_1$ struggles with this, and Johansson built the plant to show it. The MPC plans over 40 samples, or two minutes, and does not suffer visibly.
+\outputplot{ex_nonlinear_quadruple_tank}{Four tanks with nonlinear plant, started empty.}{fig:nltanks}
+At 600\,s the setpoints become 20 and 15\,cm (\cref{fig:nltanks}). Level 3 reaches its limit of 10\,cm, and the lower levels settle at 19.1 and 15.5\,cm. The controller distributes the unavoidable error according to the weights. Before this moment the setpoints are reached to within $10^{-6}$\,cm
+although the linear model is wrong: \cref{thm:offset} at work.
+
+\section{Inverted pendulum}\label{sec:pendulum}
+A cart carries a pendulum. The force on the cart is limited to 10\,N and its change to 2\,N per sample of 50\,ms, the track to $\pm2$\,m and the angle to $\pm45$ degrees. Linearised at the upright position, the discrete model has the unstable pole $\rho=1.409$, a doubling time of 0.1\,s.
+\begin{lstlisting}
+model = plant.linearise([0], np.zeros(4)).to_discrete(0.05)
+prediction_horizon=40, control_horizon=10
+input_weights=[2], output_weights=[1.5, 0]
+\end{lstlisting}
+\outputplot{ex_nonlinear_inverted_pendulum}{Inverted pendulum. The cart moves between $+1$ and $-1$\,m.}{fig:pendulum}
+To go to the right, the cart must first move to the left, so that the pendulum tilts in the direction of travel. The small deflections in the wrong direction in \cref{fig:pendulum} are planned. They are typical of a plant with a zero in the right half-plane, and no controller can avoid them.
+
+Such a plan needs time. \Cref{tab:pendulum} in \cref{sec:unstablepred} already showed the result: with 20 samples the loop fails, with 30 or 40 it works, and with 60 the arithmetic breaks down. The estimator is indispensable, since only position and angle are measured and an unstable plant does not permit $L=0$ (\cref{thm:incest}).
+
+\section{Stirred tank reactor}\label{sec:reactor}
+\Cref{sec:reactormodel} described the reactor and its unstable operating point. Input 3, the jacket temperature, is manipulated. Inputs 1 and 2, concentration and temperature of the feed, are measured disturbances.
+\begin{lstlisting}
+model = (plant.linearise(u_op, x_op).to_discrete(0.05)
+         .with_measured_disturbances([0, 1]).with_initial_state(x_op))
+output_weights=[0, 5]                          # only the temperature has a setpoint
+control_horizon=[10, 10, 10]
+\end{lstlisting}
+\outputplot{ex_nonlinear_reactor}{Reactor. Feed concentration and feed temperature are disturbances.}{fig:reactor}
+The temperature rises by 25\,K and later falls to 325\,K (\cref{fig:reactor}). Between these points the plant changes its character: at 325\,K it is stable, at 350\,K it has one unstable real pole, and at 375\,K a pair of unstable complex poles (\cref{fig:cstr}). One linear controller handles all three. Its own memory is
+unstable (\cref{sec:unstablecontroller}).
+
+To raise the temperature the controller first heats the jacket and soon cools it below its initial value, in order to catch the accelerating reaction. The final jacket temperature at 375\,K is only 3\,K higher than at 350\,K.
+
+\section{Distillation column}\label{sec:column}
+The binary column has 32 trays, with one differential equation for the mole fraction on each. It is taken from Hahn and Edgar \cite{hahn2002}. With constant relative volatility $\alpha=1.6$ the vapour above a liquid of mole fraction $x$ has $y=\alpha x/(1+(\alpha-1)x)$, and for a tray above the feed,
+\begin{equation}
+A_i\dot x_i=L_1(x_{i-1}-x_i)-V(y_i-y_{i+1}).
+\end{equation}
+The reflux ratio is manipulated, and flow rate and composition of the feed are measured disturbances. The setpoint of the product increases from 0.935 to 0.955.
+\outputplot{ex_nonlinear_distillation}{Distillation column with changes of the feed composition at 59\,min and of the feed flow rate at 139\,min.}{fig:column}
+No limit becomes active, so that this controller is linear in the whole simulation. Its QP matrices have 11 variables, no matter whether the plant has 2 or 32 states. In a condensed problem the number of states only enters the matrix-vector products.
+
+\textbf{What is the disturbance measurement worth?} \Cref{fig:feedforward} repeats the simulation with a controller that does not receive it. For the change of the composition, the largest error is five times larger without the measurement, $2.0\times10^{-4}$ against $0.4\times10^{-4}$. For the change of the flow rate there is no difference. The reason
+lies in the variables: the reflux \emph{ratio} is the input and the distillate is half of the feed by definition, so the flow rates scale with the feed, and only the speed of the column changes. A feedforward is worth its sensor only if the disturbance changes the steady state or acts slower than the input.
+\plot{feedforward}{1}{Column. Error of the product with and without the measurement of the feed. The comment in jMPC calls the change of the flow rate a small increase; it is from 0.4 to 1.4\,mol/min.}{fig:feedforward}
+
+\begin{ringkas}
+\item A linear MPC controls many nonlinear plants, since feedback and integrators correct its predictions.
+\item Limits hold for the prediction. The plant may violate them by the size of the model error.
+\item Unstable plants need a horizon in which the plan can return to rest, and suffer numerically if it is much longer.
+\item The value of a disturbance measurement depends on the plant and is easily tested by simulation.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:nl1} Derive the steady levels $h_3,h_4$ of the nonlinear tanks for given pump voltages, and the smallest $u_2$ for which $h_3=10\unit{cm}$.
+\item\label{ex:nl2} Linearise the pendulum by hand at the upright position and compute the unstable pole of the continuous model.
+\item\label{ex:nl3} Tighten the elevation limit of the helicopter controller to 0.44\,rad. Is the plant now within 0.48\,rad?
+\item\label{ex:nl4} Control the reactor with a model that is linearised at 325\,K. Does the loop remain stable at 375\,K?
+\end{exercises}

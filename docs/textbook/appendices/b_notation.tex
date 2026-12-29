@@ -1,0 +1,52 @@
+\chapter{Notation}\label{app:notation}
+\section{Symbols}
+\begin{center}\small\begin{longtable}{@{}P{28mm}p{104mm}@{}}\toprule
+Symbol & Meaning\\\midrule\endhead
+$A,B,C$ & Matrices of the discrete model; $A_c,B_c$ in continuous time\\
+$\Ae,\Be,\Ce$ & Matrices of the incremental (augmented) model\\
+$B_{e,d}$ & Column of the measured disturbances in the incremental model\\
+$b,M$ & Limits and matrix of the QP, $Mz\le b$\\
+$D$ & $\mathrm{diag}(\lambda_i/t_i)$ in the interior point method\\
+$d$, $\Delta d$ & Measured disturbance and its change\\
+$F,\Phi,\Phi_d$ & Prediction matrices\\
+$f,H$ & Gradient and Hessian of the QP; $\mathcal H$ before scaling\\
+$I$ & Identity matrix; in \cref{ch:charging,ch:comparison} also the current\\
+$K,L$ & Gain of the controller, gain of the estimator\\
+$m,n,p$ & Numbers of inputs, states and outputs\\
+$\Nc,\Np$ & Number of moves (control horizon), prediction horizon\\
+$n_c,n_z$ & Numbers of constraints and of variables of the QP\\
+$Q,R_u$ & Squared weights of outputs and moves\\
+$Q_w,R_v$ & Covariances of process and measurement noise\\
+$r,R$ & Setpoint, setpoints over the horizon\\
+$S_i$ & Output $i$ samples after a unit step\\
+$s_j$ & Sample of move $j$; $s_H$ is the scale factor of the Hessian\\
+$T_s$ & Sample time\\
+$t$ & Time; in the QP the slack of the constraints\\
+$u,\du,\Delta U$ & Input, its change, all planned changes\\
+$W_u,W_y,W_s$ & Weights of moves, outputs and slack variables\\
+$x,\dx,\xi$ & State, its increment, incremental state $[\dx;y]$\\
+$y,\hat y$ & Output, estimated output\\
+$z$ & Variables of the QP; in \cref{ch:charging} the state of charge\\
+$\alpha,\mu,\sigma,\tau$ & Step length, mean complementarity, centring, barrier parameter\\
+$\varepsilon$ & Slack variable of a soft limit; $\epsilon$ is the estimation error\\
+$\lambda$ & Multipliers; also eigenvalues\\
+$\varphi$ & Merit function of the stopping test\\
+\bottomrule\end{longtable}\end{center}
+
+\section{Conventions}
+\begin{itemize}
+\item Vectors are columns. $[a;b]$ stacks $a$ above $b$. Inequalities between vectors hold for each element.
+\item A superscript minus marks an estimate before the measurement is used, a plus one after it.
+\item $\otimes$ is the Kronecker product, $\circ$ the product of elements, $\mathbf 1$ a vector of ones.
+\item In \cref{ch:charging,ch:comparison} the current is positive on charge.
+\item Units are SI, with minutes, degrees Celsius and ampere-hours where they are customary. The software calculates temperatures in kelvin.
+\end{itemize}
+\section{Abbreviations}
+\begin{center}\small\begin{tabular}{@{}ll@{\qquad}ll@{}}\toprule
+CC--CV & Constant current, constant voltage & PIL & Processor in the loop\\
+KKT & Karush, Kuhn, Tucker & QP & Quadratic programme\\
+LQR & Linear quadratic regulator & RMS & Root mean square\\
+MIMO & Multiple inputs and outputs & RTI & Real-time iteration\\
+MPC & Model predictive control & SISO & Single input and output\\
+NMPC & Nonlinear MPC & SOC & State of charge\\\bottomrule
+\end{tabular}\end{center}

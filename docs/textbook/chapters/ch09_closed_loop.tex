@@ -1,0 +1,98 @@
+\chapter{Stability and tuning}\label{ch:loop}
+\begin{objectives}
+\item compute the poles of the closed loop and separate regulator and estimator;
+\item distinguish the stability of the loop from the stability of the controller alone;
+\item tune horizons and weights with a clear order of steps.
+\end{objectives}
+
+\section{Poles of the unconstrained loop}
+While no limit is active the controller is linear (\cref{prop:unique}), and the closed loop is a linear system whose poles can be computed. Let the plant equal the model and all outputs be measured. Partition the gain $K=[K_x\ K_y]$ according to $\xi=[\dx;y]$.
+\begin{theorem}[Separation]\label{thm:separation}
+With $\xi$ the true incremental state and $\epsilon=\dx-\Delta\hat x^-$ the estimation error, the closed loop for $r=0$ is
+\begin{equation}
+\begin{bmatrix}\xi(k+1)\\\epsilon(k+1)\end{bmatrix}=\begin{bmatrix}\Ae-\Be K&\Be K_x(I-LC)\\0&A(I-LC)\end{bmatrix}\begin{bmatrix}\xi(k)\\\epsilon(k)\end{bmatrix}.
+\end{equation}
+Its poles are those of the regulator $\Ae-\Be K$ and those of the estimator $A(I-LC)$.
+\end{theorem}
+\begin{proof}
+After the correction, the controller uses $\hat\xi^+=[\Delta\hat x^+;y]$ with $\Delta\hat x^+=\dx-(I-LC)\epsilon$ (\cref{thm:incest}). Insert $\du=-K\hat\xi^+=-K\xi+K_x(I-LC)\epsilon$ in \cref{eq:augmented}. The error equation is \cref{thm:incest}. The matrix is block triangular.
+\end{proof}
+The estimator can thus be designed separately, as long as the model is right. With a different plant the poles mix. \code{closed_loop_poles(plant)} builds the complete matrix from the states of the plant, the memory of the controller and the last input, and computes the poles for any linear plant.
+
+\Cref{tab:poles} lists the largest magnitudes for the examples. All loops that measure all their outputs are stable. The value 1.000 for the servo and for the linear tanks belongs to the unmeasured outputs (\cref{thm:drift}). For these two, the other poles have to be inspected separately.
+\begin{table}[htbp]\centering\small\caption{Largest pole magnitude of the model, of the controller alone, and of the closed loop without active limits. For nonlinear plants the loop is computed with the linear model.}\label{tab:poles}
+\begin{tabular}{@{}lrrr@{}}\toprule
+Example & Model & Controller alone & Closed loop\\\midrule\rows{poles}\bottomrule\end{tabular}\end{table}
+
+\section{A controller that is unstable on its own}\label{sec:unstablecontroller}
+Consider the controller as a system whose input is the measurement. Its memory obeys
+\begin{equation}
+\hat\xi^-(k+1)=(\Ae-\Be K)\begin{bmatrix}I&-L\\0&0\end{bmatrix}\hat\xi^-(k)+(\ldots)\,y(k)+(\ldots)\,r(k).\label{eq:controllerpoles}
+\end{equation}
+The poles of this matrix are not those of \cref{thm:separation}. For the reactor, the aircraft and the Wood--Berry column, one of them lies outside the unit circle, although the closed loops are stable. This is allowed: the plant is part of the loop that stabilises the controller, as much as the
+controller stabilises the plant.
+
+The fact has practical consequences.
+\begin{itemize}
+\item \textbf{Replay.} If recorded measurements are fed to a second copy of the controller, for example to test generated code, rounding errors grow exponentially, and the outputs differ after some time although both programs are correct. \Cref{fig:replay} shows this with a disturbance of
+$10^{-12}$\,K. In the closed loop, it remains small. The self-test of the port therefore starts each sample from the recorded memory.
+\item \textbf{Manual mode.} If the loop is open and the controller continues to calculate, its memory runs away. It must be told the input that was really applied, or be reset.
+\item \textbf{Redundant controllers.} Two controllers that receive the same signals do not stay synchronised without an exchange of their states.
+\end{itemize}
+\plot{replay}{0.62}{Reactor. Effect of measurement noise of $10^{-12}$\,K on the input when recorded measurements are replayed and in the closed loop.}{fig:replay}
+
+\section{Stability with constraints}
+With active limits the loop is nonlinear, and its poles say little. The standard proof uses the optimal cost as a Lyapunov function \cite{mayne2000}. It needs a terminal cost.
+\begin{theorem}[Terminal cost and terminal set]\label{thm:terminal}
+Consider $\xi(k+1)=\Ae\xi(k)+\Be\du(k)$ with known state, $r=0$, polyhedral constraints that contain the origin, and one move per sample. Let $Q,R>0$, let $P$ solve the algebraic Riccati equation \cref{eq:riccati} with gain $K_\infty$, and let
+$\mathcal X_f$ be a set in which $\du=-K_\infty\xi$ satisfies all constraints and which this law does not leave. If the cost is
+\begin{equation}
+V(\xi)=\min\sum_{i=0}^{N-1}\bigl(y(i)\T Qy(i)+\du(i)\T R\du(i)\bigr)+\xi(N)\T P\xi(N),\qquad\xi(N)\in\mathcal X_f,
+\end{equation}
+and the problem is feasible at the first sample, it is feasible at all later samples, and $y\to0$ and $\du\to0$.
+\end{theorem}
+\begin{proof}
+Let $\du^*(0),\dots,\du^*(N-1)$ be the optimal plan at $\xi(k)$ with final state $\xi^*(N)\in\mathcal X_f$. At the next sample, the plan $\du^*(1),\dots,\du^*(N-1),-K_\infty\xi^*(N)$ is feasible by the properties of $\mathcal X_f$. Its cost is $V(\xi(k))$ minus the first stage cost, minus
+$\xi^*(N)\T P\xi^*(N)$, plus the stage cost and the terminal cost of the added step. The Riccati equation states that $\xi\T P\xi$ equals the stage cost plus the terminal cost after one step with $K_\infty$. The last three terms cancel, and
+\[
+V(\xi(k+1))\le V(\xi(k))-y(k)\T Qy(k)-\du(k)\T R\du(k).
+\]
+$V\ge0$ does not increase and converges, so the stage costs have a finite sum and tend to zero.
+\end{proof}
+jMPC has neither a terminal cost nor a terminal set. It relies on a horizon that is long enough. For a sufficiently long horizon the plan has nearly settled at its end, the missing terminal cost is small, and the argument holds approximately. This is a reason to check the
+poles and to simulate, not a guarantee.
+
+\section{Tuning}\label{sec:tuning}
+\Cref{fig:tuning} maps the largest pole for the plant \cref{eq:siso} over horizon and weight ratio. The unstable region lies at short horizons and large input weights, contrary to the intuition that a larger input weight always calms the loop. With
+$\Np=5$ and equal weights the oscillation grows.
+\plot{tuning}{1}{Left: largest pole magnitude over the prediction horizon and the input weight, with output weight 1 and $\Nc=3$. The orange line marks the limit of stability. Right: step responses for three horizons, without limits.}{fig:tuning}
+\begin{algo}{Tuning in a fixed order}
+\begin{enumerate}
+\item \textbf{Units.} Scale inputs and outputs so that their usual changes are about 1.
+\item \textbf{Sample time.} About a tenth of the dominant closed-loop time constant.
+\item \textbf{Prediction horizon.} Long enough for the step response to show its final direction and most of its rise, and longer than the dead time plus the slowest relevant oscillation. Then double it: if the first move hardly changes, the shorter one suffices.
+\item \textbf{Moves.} Three to eight blocks, short at the beginning. Compare with a full set of moves once.
+\item \textbf{Output weights.} By importance, for deviations that are equally bad.
+\item \textbf{Input weights.} Increase them until the actuator is calm enough. This is the main knob for speed and robustness.
+\item \textbf{Estimator.} Increase $R_v$ if noise reaches the actuator, and increase $Q_w$ if loads are compensated too slowly.
+\item \textbf{Limits.} Inputs hard, outputs soft. Then test with a wrong model.
+\end{enumerate}
+\end{algo}
+The numbers in this list are rules of thumb. Steps 3, 4 and 8 contain their own test.
+
+\textbf{Robustness.} How wrong may the model be? For \cref{eq:siso} with $\Np=20$ and $\Nc=5$, the loop tolerates a plant gain that is 4.6 times the model gain for equal weights, and 9.2 times for an input weight that is four times larger. This is a statement about one plant and one
+kind of error. It illustrates the effect of the input weight: robustness is bought with speed.
+
+\begin{ringkas}
+\item Without active limits, the poles of the loop are those of the regulator and of the estimator.
+\item The controller alone may be unstable. This matters for tests with recorded data and for manual operation.
+\item A terminal cost and set guarantee stability with limits. jMPC replaces them by a long horizon, which has to be verified.
+\item Increasing the input weight makes the loop more robust only if the horizon is long enough.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:cl1} Count the poles of the matrix in \cref{thm:separation} for the reactor. How many poles does the complete matrix of plant, controller memory and last input have, and what are the additional ones?
+\item\label{ex:cl2} Give a scalar example of an unstable controller in a stable loop. Hint: start with an unstable plant with a zero between its unstable poles, or search numerically with jMPC.
+\item\label{ex:cl3} In the proof of \cref{thm:terminal}, where is blocking a problem?
+\item\label{ex:cl4} Reproduce the boundary in \cref{fig:tuning} for $\Nc=1$. Is the unstable region larger?
+\end{exercises}

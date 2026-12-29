@@ -1,0 +1,52 @@
+\chapter{From jMPC to the Python port}\label{app:map}
+\section{Classes and functions}
+\begin{center}\small\begin{longtable}{@{}P{48mm}P{58mm}P{28mm}@{}}\toprule
+jMPC & pyjmpc & Chapter\\\midrule\endhead
+\code{jSS} & \code{StateSpace}, \code{TransferFunction} & \cref{ch:models}\\
+\code{c2d}, \code{c2dd} & \code{to_discrete(sample_time)}, argument \code{computational_delay} & \cref{ch:models}\\
+\code{jNL}, \code{linearize} & \code{NonlinearModel}, \code{linearise} & \cref{ch:models,ch:nonlinear}\\
+\code{SetMeasuredDist} & \code{with_measured_disturbances} & \cref{ch:optimisation}\\
+\code{SetUnmeasuredOut} & \code{with_unmeasured_outputs} & \cref{ch:estimation}\\
+\code{jMPC} & \code{ModelPredictiveController} & \cref{ch:optimisation}\\
+\code{uwt}, \code{ywt}, \code{Np}, \code{Nc} & \code{input_weights}, \code{output_weights}, \code{prediction_horizon}, \code{control_horizon} & \cref{ch:optimisation}\\
+\code{con.u}, \code{con.y}, \code{con.slack} & \code{Constraints(inputs, outputs, soft_weights)} & \cref{ch:optimisation}\\
+\code{jMPCset} & \code{ControllerOptions} & \cref{ch:implementation}\\
+\code{Kest}, \code{dlqe} & \code{estimator_gain}, \code{model.kalman_gain(Q, R)} & \cref{ch:estimation}\\
+\code{quad_wright}, \code{quad_mehrotra}, \code{quad_hildreth} & \code{create_solver("wright")}, \code{"mehrotra"}, \code{"hildreth"} & \cref{ch:qp,ch:ip}\\
+\code{jSIM}, \code{sim} & \code{Simulation}, \code{solve} & \cref{ch:intro}\\
+\code{plot}, \code{compareplot} & \code{pyjmpc.plotting} & \cref{ch:linear}\\
+\code{embed}, mode \code{'PIL'} & \code{pyjmpc.codegen} & \cref{ch:implementation}\\
+\code{single} & Option \code{single_precision} & \cref{ch:numerics}\\
+\code{jMPCtool}, \code{jGUI} & Command \code{pyjmpc-gui} & \cref{ch:embedded}\\
+Simulink library & \code{pyjmpc.blocks} & \cref{ch:embedded}\\\bottomrule
+\end{longtable}\end{center}
+
+\section{Files in the folder Examples}
+\begin{center}\small\begin{longtable}{@{}P{50mm}P{58mm}P{26mm}@{}}\toprule
+File of jMPC & Example of the port & Section\\\midrule\endhead
+\code{Linear_Examples.m} & \code{linear/oscillatory-siso} & \cref{ch:intro}\\
+& \code{linear/rossiter-mimo} & \cref{sec:rossiter}\\
+& \code{linear/cessna} & \cref{sec:cessna}\\
+& \code{linear/helicopter} & \cref{sec:heli}\\
+& \code{linear/wood-berry} & \cref{sec:woodberry}\\
+& \code{linear/quadruple-tank} & \cref{sec:tanklinear}\\
+& \code{linear/quadcopter} & \cref{sec:quad}\\
+\code{Nonlinear_Examples.m} & \code{nonlinear/helicopter} & \cref{sec:nlheli}\\
+& \code{nonlinear/quadruple-tank} & \cref{sec:nltanks}\\
+& \code{nonlinear/inverted-pendulum} & \cref{sec:pendulum}\\
+& \code{nonlinear/reactor} & \cref{sec:reactor}\\
+& \code{nonlinear/distillation} & \cref{sec:column}\\
+\code{QuadTank_Example.m} & \code{documentation/quadruple-tank} and two variants & \cref{sec:tankcase}\\
+\code{Servo_Example.m} & \code{documentation/servo}, \code{documentation/servo-untuned} & \cref{sec:servo}\\
+\code{Heli_Example.m} & \code{documentation/helicopter} and variant with nonlinear plant & \cref{sec:helicase}\\
+\code{CSTR_Example.m} & \code{documentation/reactor} & \cref{ch:cases}\\
+\code{DistillColumn_Example.m} & \code{documentation/distillation} & \cref{ch:cases}\\
+\code{Embedded_Examples.m}, \code{PIL_Examples.m} & \code{pyjmpc.codegen} & \cref{ch:implementation,ch:embedded}\\
+\code{main_Q3DOF.m} & \code{embedded/laboratory-helicopter} & \cref{sec:labheli}\\
+\code{GUI_Demos.m} & Menu of \code{pyjmpc-gui} & \cref{ch:embedded}\\\bottomrule
+\end{longtable}\end{center}
+The command \code{python -m pyjmpc.examples} lists the examples, and \code{python -m pyjmpc.examples linear/helicopter} runs one and shows its figure.
+
+\section{Scripts of this book}
+Each figure and each number that was computed for this book comes from a script in the folder \code{code}. The first two digits of its name are the chapter. The scripts write the figures to \code{figures}, the tables to \code{tables} and the quoted numbers to \code{results}. \code{d_solutions.py} belongs to \cref{app:solutions}. The data of \cref{ch:charging,ch:comparison} in \code{data} come from the
+folder \code{studies/fast_charging} of the port.

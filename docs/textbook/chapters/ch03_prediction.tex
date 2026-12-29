@@ -1,0 +1,147 @@
+\chapter{Prediction}\label{ch:prediction}
+\begin{objectives}
+\item derive the incremental model and explain why it removes steady errors;
+\item build the prediction matrices and interpret their entries;
+\item reduce the number of decision variables by move blocking.
+\end{objectives}
+
+\section{The incremental model}\label{sec:incremental}
+A controller that penalises the input itself needs to know which input holds the plant at the setpoint. The model
+answers this question with an error. jMPC avoids the question: its decision variables are
+\emph{changes} of the input. Let $\dx(k)=x(k)-x(k-1)$ and $\du(k)=u(k)-u(k-1)$, and likewise $\Delta d$. The
+difference of two consecutive state equations is $\dx(k+1)=A\dx(k)+B\du(k)+B_d\Delta d(k)$, and
+$y(k+1)=y(k)+C\dx(k+1)$. With the state $\xi=[\dx;\,y]$,
+\begin{equation}
+\xi(k+1)=\underbrace{\begin{bmatrix}A&0\\CA&I\end{bmatrix}}_{\Ae}\xi(k)+
+\underbrace{\begin{bmatrix}B\\CB\end{bmatrix}}_{\Be}\du(k)+\underbrace{\begin{bmatrix}B_d\\CB_d\end{bmatrix}}_{B_{e,d}}\Delta d(k),\qquad
+y(k)=\underbrace{\begin{bmatrix}0&I\end{bmatrix}}_{\Ce}\xi(k).\label{eq:augmented}
+\end{equation}
+\begin{proposition}[Properties of the incremental model]\label{prop:augmented}
+\begin{enumerate}[label=(\alph*)]
+\item The eigenvalues of $\Ae$ are those of $A$ and $p$ eigenvalues at 1.
+\item $(\Ae,\Be)$ is stabilisable if and only if $(A,B)$ is stabilisable and
+\begin{equation}
+\rank\begin{bmatrix}A-I&B\\C&0\end{bmatrix}=n+p.\label{eq:rank}
+\end{equation}
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) $\Ae$ is block triangular. (b) By the Hautus test, $(\Ae,\Be)$ is stabilisable if
+$[\Ae-\lambda I\ \ \Be]$ has full row rank for all $\abs\lambda\ge1$. Subtract $C$ times the first block row from the second:
+\[
+\begin{bmatrix}A-\lambda I&0&B\\CA&(1-\lambda)I&CB\end{bmatrix}\to
+\begin{bmatrix}A-\lambda I&0&B\\\lambda C&(1-\lambda)I&0\end{bmatrix}.
+\]
+For $\lambda\ne1$ the block $(1-\lambda)I$ is invertible, and the rank is full exactly if $[A-\lambda I\ \ B]$ has rank
+$n$. For $\lambda=1$ the middle column vanishes and \cref{eq:rank} remains.
+\end{proof}
+Condition \cref{eq:rank} says that the inputs can hold every output at any constant value. It needs at least as many
+inputs as outputs, and the plant must not have a transmission zero at 1. A plant with one input and three
+outputs, such as the aircraft of \cref{sec:cessna}, violates it. Setpoints for all three outputs can then not
+all be reached, and the weights decide on the compromise.
+
+\begin{keyidea}[Why increments]
+The $p$ eigenvalues at 1 are integrators. They store the measured output, so that a constant disturbance or a
+wrong gain of the model does not appear in the prediction of a plant at rest.
+\end{keyidea}
+
+\begin{theorem}[No steady error]\label{thm:offset}
+Let the setpoint $r$ and all disturbances be constant, let the measured outputs of the plant converge under the controller,
+and let no constraint be active in the limit. All outputs are measured and controlled, the estimator is stable,
+and the matrix $S_\infty$ of the unit step responses at the end of the horizon, or more generally $\Phi$ of \cref{eq:prediction}, satisfies
+\begin{equation}
+\Phi\T Q\,(\mathbf 1\otimes e)=0\ \Rightarrow\ e=0.\label{eq:offsetcond}
+\end{equation}
+Then $y\to r$, although the plant differs from the model.
+\end{theorem}
+\begin{proof}
+In the limit $\du=0$ and the measurements are constant. The estimator is a stable linear system. Its inputs
+are $\du$ and the change of the measured output, which is zero, so
+$\Delta\hat x\to0$ (\cref{sec:incrementalestimator}). Its prediction of the output is the measured value $y$. With $\Delta\hat x=0$, the model predicts the constant output $\mathbf 1\otimes y$ if
+no further move is made. The optimal move is zero only if the gradient of the cost vanishes at
+$\Delta U=0$, that is $\Phi\T Q(\mathbf 1\otimes(y-r))=0$. By \cref{eq:offsetcond}, $y=r$.
+\end{proof}
+The proof uses nothing about the plant except that the loop settles. The assumption that it does settle has to be
+checked separately, see \cref{ch:loop}. Condition \cref{eq:offsetcond} holds for square plants with a non-singular steady-state gain
+and a sufficiently long horizon. An equivalent design adds a constant disturbance to the model and estimates it
+\cite{muske2002,pannocchia2003,maeder2009}.
+
+\Cref{fig:offset} compares both approaches for a plant whose gain is 30\,\% lower than that of the
+model. From sample 40 on, a load acts on the input. The incremental controller removes both errors.
+The controller with absolute inputs knows the state exactly and still stays 17\,\% below the setpoint, and 37\,\% with the
+load.
+\snippet{ch03_prediction.py}{offset}{A model with a wrong gain and an unmeasured load}{lst:offset}
+\plot{offset}{0.95}{The incremental model removes the steady error that a wrong gain and a load cause.}{fig:offset}
+
+\section{Prediction matrices}
+\begin{proposition}[Prediction]\label{prop:prediction}
+Let the inputs move at the samples $s_1=0<s_2<\dots<s_{\Nc}<\Np$ of the horizon, and let the measured
+disturbance stay constant after its present change $\Delta d$. The stacked predicted outputs
+$Y=[y(k+1);\dots;y(k+\Np)]$ are
+\begin{equation}
+Y=F\xi(k)+\Phi\Delta U+\Phi_d\Delta d(k),\qquad F_i=\Ce\Ae^i,\quad
+\Phi_{ij}=\begin{cases}S_{i-s_j}&i>s_j\\0&i\le s_j\end{cases},\quad\Phi_{d,i}=\Ce\Ae^{i-1}B_{e,d},\label{eq:prediction}
+\end{equation}
+where $S_i=\Ce\Ae^{i-1}\Be=\sum_{l=0}^{i-1}CA^lB$ is the response of the outputs, $i$ samples after a unit step of the inputs.
+\end{proposition}
+\begin{proof}
+Iterating \cref{eq:augmented} gives $\xi(k+i)=\Ae^i\xi(k)+\sum_{l=0}^{i-1}\Ae^{i-1-l}\Be\du(k+l)$ and the same for $\Delta d$.
+Only the terms $l=s_j$ are non-zero. For the last identity, start \cref{eq:augmented} at rest and apply
+$\du(0)=e_q$, $\du(l)=0$ for $l>0$, a unit step. The output is $\Ce\Ae^{i-1}\Be e_q$. The original model
+\cref{eq:ss} responds with $\sum_{l<i}CA^lBe_q$.
+\end{proof}
+The matrix $\Phi$ therefore contains nothing but step responses. An engineer can record them on the plant. Early
+industrial MPC worked in this way, with measured step responses instead of a state-space model, and generalised
+predictive control derives the same matrix from a transfer function \cite{clarke1987,qin2003}.
+
+In the code, the powers are accumulated from left to right, $\Ce\Ae^{i}=(\Ce\Ae^{i-1})\Ae$. This costs $\order{\Np\,p(n+p)^2}$
+operations, where explicit powers of $\Ae$ would cost $\order{\Np(n+p)^3}$.
+
+\section{Move blocking}\label{sec:blocking}
+A horizon of 40 samples and one input would give 40 decision variables. Most of the late moves
+have little influence on the first one, which is the only one that is applied. Two ways of saving variables exist:
+\begin{itemize}
+\item \textbf{A control horizon} $\Nc$: the input moves in the first $\Nc$ samples and is constant afterwards.
+\item \textbf{A blocking vector} such as \code{[4 2 2]}: the input is constant within blocks of the given lengths. The
+moves take place at $s=(0,4,6)$.
+\end{itemize}
+Both are special cases of \cref{prop:prediction} with different $s_j$. Let $\Delta U_f$ hold all $\Np$ moves and let
+$\Delta U_f=\Pi\Delta U$ place the blocked moves in it. Then $\Phi=\Phi_f\Pi$ and the blocked cost is a restriction of the full
+one to a subspace.
+\begin{corollary}\label{cor:blocking}
+If the moves of one scheme are a subset of the moves of another one, its optimal cost at a given state is at least as large.
+\end{corollary}
+\Cref{fig:blocking} evaluates one problem with a horizon of 40 samples and limits on the input and its rate. Five moves in the
+first samples lose 18\,\% of optimality, since the input must then be constant for 3.5\,s. Five blocks
+lose 20\,\%, so with so few variables the distribution hardly matters. Eight blocks over the whole horizon lose
+3.4\,\%, less than 15 moves at the beginning, which lose 5.3\,\%.
+\plot{blocking}{1}{Optimal cost and plan of one problem for different sets of moves. The dynamics are those of \cref{eq:siso}, with
+$u\le0.55$ and $\abs{\du}\le0.2$.}{fig:blocking}
+
+\begin{caution}
+Blocking has a side effect on stability arguments. The plan of the last sample, shifted by one sample, does not fit into
+the blocks of the present one. The usual proof of stability (\cref{thm:terminal}) assumes that it does. Cagienard et al.
+\cite{cagienard2007} discuss this and offer a remedy with time-varying blocks.
+\end{caution}
+
+\section{Reading the matrices}
+For \cref{lst:first}, $n=2$, $p=1$, $\Np=8$ and three moves. $F$ is $8\times3$ and $\Phi$ is $8\times3$. The first column of
+$\Phi$ is the step response $S_1,\dots,S_8$. The second column is the same response, moved down by four rows. In the attribute
+\code{controller.prediction} of the port and in the fields of \code{MPC1} the matrices can be inspected.
+\begin{tryit}
+Print \code{controller.prediction.Phi} and compare the first column with \code{model.step_response(8)}. This
+check finds most errors in a model: wrong signs, wrong units and a horizon that ends before the plant responds.
+\end{tryit}
+
+\begin{ringkas}
+\item The incremental model has the state $[\dx;y]$ and one integrator for each output. It removes steady errors in the measured, controlled outputs.
+\item The matrix $\Phi$ consists of step responses, $F$ describes the free response.
+\item Move blocking saves variables. In the example, eight blocks over the whole horizon beat 15 moves at its beginning.
+\end{ringkas}
+
+\begin{exercises}
+\item\label{ex:pred1} Write $\Ae$, $\Be$ and $\Phi$ for the scalar plant $x(k+1)=ax(k)+bu(k)$, $y=x$, with $\Np=3$ and $\Nc=2$.
+\item\label{ex:pred2} Show that the static gain of the plant is $S_\infty=C(I-A)^{-1}B$ if $A$ is stable, and relate a transmission zero at 1 to the rank of this gain.
+\item\label{ex:pred3} The plant has an integrator, for example a tank level. Does \cref{thm:offset} still remove the error that a constant load at the plant input causes?
+\item\label{ex:pred4} Prove \cref{cor:blocking}.
+\end{exercises}
