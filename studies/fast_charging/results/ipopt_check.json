@@ -1,0 +1,24 @@
+{
+ "Processor": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+ "Python": "3.13.18",
+ "Results": {
+  "temperature limit": {
+   "IPOPT iterations": 23,
+   "IPOPT cost": 87.26645626617967,
+   "acados cost": 87.26646724396701,
+   "Largest difference of the commands [A]": 1.6453206619360117e-07,
+   "First command, IPOPT [A]": 5.903706441515795,
+   "First command, acados [A]": 5.903706314161381,
+   "First command after one iteration [A]": 6.517889595602885
+  },
+  "voltage limit": {
+   "IPOPT iterations": 23,
+   "IPOPT cost": 1275.8348142675927,
+   "acados cost": 1275.8356464065648,
+   "Largest difference of the commands [A]": 5.301057801609943e-07,
+   "First command, IPOPT [A]": 3.1999999800000065,
+   "First command, acados [A]": 3.2000000000000295,
+   "First command after one iteration [A]": 3.200000000000018
+  }
+ }
+}

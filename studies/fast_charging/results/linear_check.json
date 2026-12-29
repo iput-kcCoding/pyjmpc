@@ -1,0 +1,20 @@
+{
+ "Processor": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+ "Python": "3.13.18",
+ "Results": {
+  "PARTIAL_CONDENSING_HPIPM": {
+   "Problems": 233,
+   "With active limits": 203,
+   "Infeasible or failed": 0,
+   "Largest difference [A]": 9.557065629918482e-05,
+   "Median difference [A]": 6.879649697144608e-10
+  },
+  "FULL_CONDENSING_HPIPM": {
+   "Problems": 233,
+   "With active limits": 203,
+   "Infeasible or failed": 0,
+   "Largest difference [A]": 9.60062797209782e-05,
+   "Median difference [A]": 6.664865499772521e-10
+  }
+ }
+}
