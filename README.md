@@ -27,6 +27,13 @@ pip install -e ".[dev]"
 `gcc` is needed for the compiled solvers and controllers, and Tk for the interface
 (`sudo apt install gcc python3-tk` if you use the Python of Ubuntu).
 
+If the text of the interface looks coarse in conda on Linux, its Tk was built without smooth
+fonts. This replaces it:
+
+```bash
+conda install -c conda-forge "tk=*=xft*"
+```
+
 ## First steps
 
 ```python

@@ -92,6 +92,13 @@ conda env create -f environment.yml
 conda activate pyjmpc
 \end{lstlisting}
 
+The default build of Tk in conda for Linux draws bitmap fonts without smoothing. The file
+\code{environment.yml} therefore selects the build with smooth fonts. In another
+environment, this command replaces it:
+\begin{lstlisting}[style=sh]
+conda install -c conda-forge "tk=*=xft*"
+\end{lstlisting}
+
 \subsection{Install with pip}
 
 \begin{lstlisting}[style=sh]
@@ -119,7 +126,7 @@ pip install -e ".[dev]"
 pytest
 \end{lstlisting}
 
-The suite contains 147 tests and takes less than a minute. One test is skipped if there is no
+The suite contains 148 tests and takes less than a minute. One test is skipped if there is no
 display. A second one is always skipped, because its problem is too ill-conditioned for single
 precision (Section~\ref{sec:precision}).
 
@@ -187,8 +194,8 @@ pyjmpc-gui
 \begin{tikzpicture}
   \node[inner sep=0,draw=CodeFrame] (img) {\includegraphics[width=0.94\textwidth]{screenshots/overview.png}};
   \begin{scope}[shift={(img.north west)},x={(img.north east)},y={(img.south west)}]
-    \foreach \x/\y/\n in {0.10/0.022/1,0.255/0.062/2,0.20/0.105/3,0.16/0.545/4,0.425/0.545/5,
-      0.425/0.93/6,0.97/0.12/7,0.97/0.58/8}
+    \foreach \x/\y/\n in {0.135/0.022/1,0.36/0.07/2,0.265/0.122/3,0.185/0.643/4,0.295/0.643/5,
+      0.425/0.875/6,0.97/0.12/7,0.97/0.58/8}
       \node[badge] at (\x,\y) {\n};
   \end{scope}
 \end{tikzpicture}
