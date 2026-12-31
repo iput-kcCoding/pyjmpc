@@ -471,7 +471,8 @@ class ModelPredictiveController:
             return z, ExitFlag.UNCONSTRAINED, 0
         solution = self._solver.solve(self.H, f, self.A, b, *self._warm)
         self.last_problem |= {"z": solution.x, "dual": solution.dual}
-        if not self.options.warm_start or not np.all(np.isfinite(solution.x)):
+        if not self.options.warm_start or not solution.success:
+            # Diverged multipliers would make the next problems fail as well
             self._warm = (None, None, None)
         elif self._solver.supports_warm_start:
             # Small values would keep constraints from becoming active or inactive
