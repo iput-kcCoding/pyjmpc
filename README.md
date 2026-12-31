@@ -1,5 +1,8 @@
 # pyjmpc
 
+[![PyPI](https://img.shields.io/pypi/v/pyjmpc)](https://pypi.org/project/pyjmpc/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25822375.svg)](https://doi.org/10.5281/zenodo.25822375)
+
 Model predictive control in Python. This is a port of the
 [jMPC Toolbox](https://github.com/jonathancurrie/jMPC) 3.22 by Jonathan Currie
 (commit `756b9db`), which runs in MATLAB on Windows. The port is independent: it is not
@@ -91,7 +94,8 @@ contain the LaTeX sources.
 
 ## Citation
 
-`CITATION.cff` holds the data to cite pyjmpc. Please cite the
+Please cite pyjmpc with the DOI [10.5281/zenodo.25822375](https://doi.org/10.5281/zenodo.25822375),
+which always leads to the latest version. `CITATION.cff` holds the full data. Please cite the
 [jMPC Toolbox](https://github.com/jonathancurrie/jMPC) too, on which it is based.
 
 ## Development
