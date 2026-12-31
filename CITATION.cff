@@ -3,6 +3,8 @@ message: If you use this software, please cite it as below.
 title: "pyjmpc: linear model predictive control in Python"
 type: software
 version: 0.1.0
+date-released: 2026-12-31
+doi: 10.5281/zenodo.25822375
 license: BSD-3-Clause
 repository-code: https://github.com/iput-kcCoding/pyjmpc
 abstract: >-
