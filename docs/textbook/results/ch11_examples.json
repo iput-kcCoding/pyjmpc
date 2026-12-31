@@ -42,8 +42,8 @@
  "linear/wood-berry": {
   "Samples": 30,
   "Samples with active constraints": 12,
-  "QP iterations in total": 108,
-  "QP iterations per sample, maximum": 25,
+  "QP iterations in total": 90,
+  "QP iterations per sample, maximum": 15,
   "QP failures": 1,
   "Mean solve time [us]": 1267.2804666635784,
   "99th percentile solve time [us]": 15559.57241012948,
