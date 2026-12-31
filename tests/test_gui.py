@@ -33,3 +33,20 @@ def test_window():
     root.update()
     assert len(application.session.history) == 1
     root.destroy()
+
+
+def test_bitmap_fonts_are_reported():
+    tkinter = pytest.importorskip("tkinter")
+    from pyjmpc.gui.theme import has_smooth_fonts
+
+    class Window:
+        """Answer like the Tk of conda without Xft."""
+
+        tk = property(lambda self: self)
+
+        def call(self, *words):
+            if words == ("tk", "windowingsystem"):
+                return "x11"
+            raise tkinter.TclError("invalid command name")
+
+    assert not has_smooth_fonts(Window())

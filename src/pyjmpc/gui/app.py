@@ -15,6 +15,7 @@ from pyjmpc.gui.session import (
     Setup,
     suggest_sample_time,
 )
+from pyjmpc.gui.theme import FONT_HINT, apply_theme, has_smooth_fonts
 from pyjmpc.solvers import SOLVER_NAMES, ExitFlag
 
 
@@ -59,7 +60,8 @@ class Application(ttk.Frame):
     )
 
     def __init__(self, master: tk.Tk, setup: Setup | None = None):
-        super().__init__(master, padding=6)
+        apply_theme(master)
+        super().__init__(master, padding=8)
         self.session: InteractiveSession | None = None
         self.running = False
         self._entries: dict[str, tk.StringVar] = {}
@@ -73,6 +75,8 @@ class Application(ttk.Frame):
         self._build_controls()
         self._build_plots()
         self.show_setup(setup or next(iter(EXAMPLES.values())))
+        if not has_smooth_fonts(master):
+            self.write(FONT_HINT)
 
     def _build_menu(self, master: tk.Tk) -> None:
         menu = tk.Menu(master)
@@ -95,7 +99,9 @@ class Application(ttk.Frame):
         left.grid(row=0, column=0, sticky="ns", padx=(0, 6))
         buttons = ttk.Frame(left)
         buttons.grid(sticky="ew", pady=(0, 6))
-        self.start_button = ttk.Button(buttons, text="Start", command=self.toggle)
+        self.start_button = ttk.Button(
+            buttons, text="Start", style="Accent.TButton", command=self.toggle
+        )
         self.start_button.grid(row=0, column=0)
         ttk.Button(buttons, text="Single step", command=self.step_once).grid(
             row=0, column=1, padx=4
@@ -142,8 +148,10 @@ class Application(ttk.Frame):
             self.model_text[name] = text
 
         self.live_tab = ttk.Frame(self.tabs, padding=6)
+        self.live_tab.columnconfigure(0, weight=1)
         self.tabs.add(self.live_tab, text="Simulation")
         self.console = tk.Text(left, width=48, height=6, wrap="word", state="disabled")
+        self.console.configure(font="TkTextFont")
         self.console.grid(sticky="ew", pady=(6, 0))
 
     def _build_plots(self) -> None:
@@ -168,18 +176,22 @@ class Application(ttk.Frame):
         labels = session.controller.output_labels
 
         def slider(text, low, high, value, command):
-            ttk.Label(self.live_tab, text=text).grid(sticky="w")
-            scale = tk.Scale(
-                self.live_tab,
-                from_=low,
-                to=high,
-                resolution=(high - low) / 400,
-                orient="horizontal",
-                length=330,
-                command=lambda v: command(float(v)),
-            )
-            scale.set(value)
-            scale.grid(sticky="ew")
+            row = ttk.Frame(self.live_tab)
+            row.grid(sticky="ew", pady=(0, 10))
+            row.columnconfigure(0, weight=1)
+            ttk.Label(row, text=text).grid(sticky="w")
+            number = ttk.Label(row, text=f"{value:.2f}")
+            number.grid(row=0, column=1, sticky="e")
+
+            def moved(position):
+                step = (high - low) / 400
+                chosen = low + step * round((float(position) - low) / step)
+                number.configure(text=f"{chosen:.2f}")
+                command(chosen)
+
+            scale = ttk.Scale(row, from_=low, to=high, value=value, length=340)
+            scale.configure(command=moved)
+            scale.grid(row=1, columnspan=2, sticky="ew", pady=(4, 0))
 
         def assign(array, index):
             def change(value):
