@@ -7,6 +7,7 @@ from pyjmpc.blocks import BlockDiagram, Function, Source
 from pyjmpc.examples import EXAMPLES, diagrams
 from pyjmpc.exceptions import ModelError
 from pyjmpc.plotting import compare_results, plot_result, plot_timing
+from pyjmpc.solvers import ExitFlag
 
 
 @pytest.mark.parametrize("name", list(EXAMPLES))
@@ -14,7 +15,7 @@ def test_example(name):
     simulation = EXAMPLES[name]()
     result = simulation.solve()
     assert np.isfinite(result.plant_output).all()
-    # The first problem of the Wood-Berry column has no solution, see the manual
+    # One solvable problem of the Wood-Berry column is reported as infeasible
     allowed = 1 if name == "linear/wood-berry" else 0
     assert result.summary()["QP failures"] <= allowed
 
@@ -59,3 +60,25 @@ def test_plots(tmp_path):
 def test_animation(name, tmp_path):
     diagrams.animate(name, str(tmp_path / "a.gif"), stride=80)
     assert (tmp_path / "a.gif").stat().st_size > 1000
+
+
+def test_cold_start_after_a_failed_problem():
+    # Diverged multipliers once made all later problems fail on some processors
+    simulation = EXAMPLES["linear/wood-berry"]()
+    solver = simulation.controller._solver
+    original, failed, starts = solver.solve, [], []
+
+    def solve(H, f, A, b, *warm):
+        solution = original(H, f, A, b, *warm)
+        if failed and len(starts) == 0:
+            starts.append(warm)
+        if not failed:
+            solution.status = ExitFlag.NUMERICAL_ERROR
+            solution.dual = np.full_like(solution.dual, 1e30)
+            failed.append(True)
+        return solution
+
+    solver.solve = solve
+    result = simulation.solve()
+    assert starts == [(None, None, None)]
+    assert result.summary()["QP failures"] <= 2

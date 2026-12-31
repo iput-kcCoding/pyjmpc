@@ -49,7 +49,7 @@
  },
  "pendulum Np=30 single=True": {
   "condition": 110097.77046394556,
-  "failures": 311
+  "failures": 368
  },
  "pendulum Np=40 single=False": {
   "condition": 101424711.1286488,
@@ -61,7 +61,7 @@
  },
  "pendulum Np=60 single=False": {
   "condition": 91444149483277.8,
-  "failures": 383
+  "failures": 387
  },
  "pendulum Np=60 single=True": {
   "condition": 17736274242.534096,

@@ -113,7 +113,8 @@ void mpc_step(const real_t *y, const real_t *setpoint, const real_t *disturbance
             if (dual[i] < (real_t)0.1) dual[i] += (real_t)0.15;
             if (slack[i] < (real_t)0.1) slack[i] += (real_t)0.15;
         }
-        warm = MPC_WARM_START ? 3 : 0;
+        /* Diverged multipliers would make the next problems fail as well */
+        warm = MPC_WARM_START && info->status == MPC_SOLVED ? 3 : 0;
     } else {
         memcpy(z_qp, z, sizeof(z));
         warm = MPC_WARM_START ? 1 : 0;
