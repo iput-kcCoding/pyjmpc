@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pytest
 
@@ -57,3 +59,22 @@ def test_no_code_for_other_solvers():
     simulation = EXAMPLES["linear/oscillatory-siso"]("hildreth")
     with pytest.raises(CodeGenerationError, match="hildreth"):
         generate_code(simulation.controller)
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2, 38])
+def test_single_precision_is_robust_to_rounding(seed, tmp_path):
+    # A change in the last digit, as between two computers, once gave a difference of 0.5
+    simulation = EXAMPLES["linear/helicopter"]()
+    result = simulation.solve()
+    threshold = 3e-2 * np.abs(result.u).max()
+    code = generate_code(simulation.controller, "single", result, simulation, threshold)
+    generator = np.random.default_rng(seed)
+
+    def change_last_digit(match):
+        value = np.float32(match[1])
+        neighbour = np.nextafter(value, np.float32(generator.choice([-np.inf, np.inf])))
+        return f"{float(neighbour)!r}F" if value else match[0]
+
+    number = r"(-?\d+\.\d*(?:e[-+]?\d+)?)F"
+    code.files["mpc_data.c"] = re.sub(number, change_last_digit, code.files["mpc_data.c"])
+    assert "0 failures" in verify_code(code, tmp_path)

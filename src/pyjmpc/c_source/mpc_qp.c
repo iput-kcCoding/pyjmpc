@@ -114,6 +114,9 @@ static int interior_point(int n, int m, const real_t *H, const real_t *f, const 
     real_t violation = 10, violation1 = 100, violation2, dual_error;
     int i, j, k, iter, failures = 0, status = MPC_MAX_ITERATIONS;
     const int first_check = predictor ? 4 : 6;
+#ifdef MPC_SINGLE
+    real_t least;
+#endif
 
     scale = max_abs(H, n * n, 0);
     scale = max_abs(f, n, scale);
@@ -222,11 +225,27 @@ static int interior_point(int n, int m, const real_t *H, const real_t *f, const 
             real_t s = b[k];
             dual[k] += alpha * d_dual[k];
             slack[k] += alpha * d_slack[k];
+#ifdef MPC_SINGLE
+            /* If dual * slack falls far below the tolerance, the weight dual / slack hides
+             * the small eigenvalues of H in M. The limit keeps the slack error small. */
+            least = (real_t)0.003 * tol / dual[k];
+            if (least > (real_t)0.05 * tol * scale) least = (real_t)0.05 * tol * scale;
+            if (slack[k] < least) slack[k] = least;
+#endif
             for (j = 0; j < n; j++) s -= A[k * n + j] * x[j];
             r_primal[k] = s;
             mu += dual[k] * slack[k];
             if (MPC_FABS(s - slack[k]) > violation) violation = MPC_FABS(s - slack[k]);
         }
+#ifdef MPC_SINGLE
+        /* The recursion above does not see the rounding errors of the direction */
+        for (i = 0; i < n; i++) {
+            real_t s = -f[i];
+            for (j = 0; j < n; j++) s -= H[i * n + j] * x[j];
+            r_dual[i] = s;
+        }
+        add_transposed(A, dual, -1, r_dual, n, m);
+#endif
         dual_error = max_abs(r_dual, n, 0);
         phi2 = phi1;
         phi1 = phi;
