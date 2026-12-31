@@ -3,6 +3,9 @@ channels:
   - conda-forge
 dependencies:
   - python=3.13
+  # Tk with smooth fonts; the default build for Linux has none.
+  # Delete this line on macOS and Windows, where Tk always has them
+  - tk=*=xft*
   - pip
   - pip:
       # Versions used for the validation results.
