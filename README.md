@@ -2,7 +2,8 @@
 
 Model predictive control in Python. This is a port of the
 [jMPC Toolbox](https://github.com/jonathancurrie/jMPC) 3.22 by Jonathan Currie
-(commit `756b9db`), which runs in MATLAB on Windows.
+(commit `756b9db`), which runs in MATLAB on Windows. The port is independent: it is not
+maintained or endorsed by the author of jMPC.
 
 What it does:
 
@@ -17,6 +18,12 @@ What it does:
 - all 22 script examples of jMPC, and fast charging of a lithium-ion cell as a case study.
 
 ## Installation
+
+```bash
+pip install "pyjmpc[plot]"
+```
+
+For development, from a copy of the repository:
 
 ```bash
 conda env create -f environment.yml && conda activate pyjmpc
@@ -72,9 +79,8 @@ is below 1e-8 for the eight cases with a linear plant. It is 6e-6 for the invert
 pendulum and 4e-3 K for the stirred tank reactor, whose plants are integrated by another
 solver than in MATLAB. The number of solver iterations is the same in all ten cases.
 
-The [manual](docs/manual/pyjmpc-manual.pdf) describes all functions, and the
-[textbook](docs/textbook/jmpc-textbook.pdf) the theory behind them. Both folders contain the
-LaTeX sources.
+The [manual] describes all functions, and the [textbook] the theory behind them. Both folders
+contain the LaTeX sources.
 
 ## Limits
 
@@ -83,6 +89,23 @@ LaTeX sources.
 - The generated code was tested on a PC only, not on a microcontroller.
 - The block diagrams run at one sample time.
 
+## Citation
+
+`CITATION.cff` holds the data to cite pyjmpc. Please cite the
+[jMPC Toolbox](https://github.com/jonathancurrie/jMPC) too, on which it is based.
+
+## Development
+
+The port, its tests and its documentation were developed with the assistance of an AI model
+(Claude, Anthropic).
+
 ## Licence
 
-BSD 3-Clause, like jMPC. See `LICENSE`.
+The code is under the BSD 3-Clause licence, like jMPC, see [LICENSE]. The manual and the
+textbook in `docs` are under [CC BY 4.0], except for their code, which is under the BSD
+3-Clause licence too.
+
+[manual]: https://github.com/iput-kcCoding/pyjmpc/blob/main/docs/manual/pyjmpc-manual.pdf
+[textbook]: https://github.com/iput-kcCoding/pyjmpc/blob/main/docs/textbook/jmpc-textbook.pdf
+[LICENSE]: https://github.com/iput-kcCoding/pyjmpc/blob/main/LICENSE
+[CC BY 4.0]: https://github.com/iput-kcCoding/pyjmpc/blob/main/docs/LICENSE

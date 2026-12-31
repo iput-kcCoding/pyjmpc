@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it as below.
+title: "pyjmpc: linear model predictive control in Python"
+type: software
+version: 0.1.0
+license: BSD-3-Clause
+repository-code: https://github.com/iput-kcCoding/pyjmpc
+abstract: >-
+  Python package for the design, simulation and embedded implementation of linear model
+  predictive controllers. A port of the jMPC Toolbox 3.22 for MATLAB by Jonathan Currie.
+keywords:
+  - model predictive control
+  - quadratic programming
+  - embedded control
+  - code generation
+  - lithium-ion battery
+authors:
+  - family-names: Kasiyanto
+    given-names: Iput
+references:
+  - type: software
+    title: jMPC Toolbox
+    version: "3.22"
+    authors:
+      - family-names: Currie
+        given-names: Jonathan
+    repository-code: https://github.com/jonathancurrie/jMPC
+    license: BSD-3-Clause
