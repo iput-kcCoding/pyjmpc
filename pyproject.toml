@@ -5,12 +5,39 @@ build-backend = "hatchling.build"
 [project]
 name = "pyjmpc"
 dynamic = ["version"]
-description = "Model predictive control in Python, a port of the jMPC Toolbox"
+description = "Linear model predictive control in Python, with C code generation (a port of the jMPC Toolbox)"
+authors = [{ name = "Iput Kasiyanto" }]
 readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "scipy>=1.10"]
+keywords = [
+    "model predictive control",
+    "MPC",
+    "quadratic programming",
+    "control",
+    "embedded",
+    "code generation",
+    "battery",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: C",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Topic :: Software Development :: Embedded Systems",
+]
+
+[project.urls]
+Repository = "https://github.com/iput-kcCoding/pyjmpc"
+Issues = "https://github.com/iput-kcCoding/pyjmpc/issues"
+Changelog = "https://github.com/iput-kcCoding/pyjmpc/blob/main/CHANGELOG.md"
+"Original toolbox" = "https://github.com/jonathancurrie/jMPC"
 
 [project.optional-dependencies]
 plot = ["matplotlib>=3.7", "pillow"]
@@ -27,6 +54,10 @@ path = "src/pyjmpc/_version.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyjmpc"]
+
+[tool.hatch.build.targets.sdist]
+# The books are large and have their own licence
+exclude = ["/docs", "/.github"]
 
 [tool.ruff]
 line-length = 90
